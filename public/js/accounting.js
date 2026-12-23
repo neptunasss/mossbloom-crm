@@ -529,14 +529,14 @@ async function syncAccounting() {
   }
 }
 
-async function syncSheetsAccounting() {
+async function syncSheetsAccounting(force = false) {
   const btn  = document.getElementById('acct-sheets-sync-btn');
   const icon = document.getElementById('acct-sheets-sync-icon');
   btn.disabled = true;
   if (icon) icon.style.animation = 'acct-spin 0.9s linear infinite';
 
   try {
-    const { results } = await api('/api/accounting/sync-sheets', { method: 'POST' });
+    const { results } = await api('/api/accounting/sync-sheets', { method: 'POST', body: JSON.stringify({ force: force === true }) });
     if (!results.ok) {
       toast(results.reason === 'not_configured'
         ? 'Google Sheets neprijungta (trūksta ENV)'
@@ -546,6 +546,10 @@ async function syncSheetsAccounting() {
     toast(`Sheets: B2B +${results.b2b.added} (atnaujinta ${results.b2b.updated}), išlaidos +${results.expenses.added} (atnaujinta ${results.expenses.updated})`);
     await loadAccounting(true);
   } catch (err) {
+    // the safety stop: many rows disappeared from the sheet at once
+    if (/"force"/.test(err.message) && confirm(err.message + '\n\nAr tikrai pašalinti šias eilutes iš skaičiavimų?')) {
+      return syncSheetsAccounting(true);
+    }
     toast('Klaida: ' + err.message, 'error');
   } finally {
     btn.disabled = false;
@@ -744,10 +748,10 @@ function initAccounting() {
 
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth(), 1);
-  document.getElementById('acct-from').value = first.toISOString().slice(0, 10);
-  document.getElementById('acct-to').value   = now.toISOString().slice(0, 10);
-  acctCustomFrom = first.toISOString().slice(0, 10);
-  acctCustomTo   = now.toISOString().slice(0, 10);
+  document.getElementById('acct-from').value = first.toLocaleDateString('sv-SE');
+  document.getElementById('acct-to').value   = now.toLocaleDateString('sv-SE');
+  acctCustomFrom = first.toLocaleDateString('sv-SE');
+  acctCustomTo   = now.toLocaleDateString('sv-SE');
 }
 
 // ── Šiandien / Founder Brain widget ──────────────────────────────────────────
