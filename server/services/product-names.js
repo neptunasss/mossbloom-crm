@@ -5,7 +5,7 @@ const db    = require('../database');
 
 function normalizeUrl(raw) {
   const s = raw.trim().replace(/\/$/, '');
-  return s.startsWith('http') ? s : `https://${s}`;
+  return s.startsWith('http') ? s.replace(/^http:/i, 'https:') : `https://${s}`;
 }
 
 // Extract canonical size token from a string (product name or attribute value)

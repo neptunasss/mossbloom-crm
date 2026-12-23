@@ -11,7 +11,8 @@ const stores = STORE_LIST.map(s => ({
 }));
 
 function normalizeUrl(raw) {
-  const stripped = raw.trim().replace(/\/$/, '');
+  // https only: an http address redirects and the API key is lost on the way
+  const stripped = raw.trim().replace(/\/$/, '').replace(/^http:\/\//i, 'https://');
   return stripped.startsWith('http') ? stripped : `https://${stripped}`;
 }
 
