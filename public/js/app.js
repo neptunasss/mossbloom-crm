@@ -34,7 +34,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupListeners();
   initDeals();
   initAccounting();
-  switchView('accounting');
+  loadMailboxes();
+  openStartView();
 });
 
 async function checkAuth() {
@@ -46,6 +47,16 @@ async function checkAuth() {
   } catch {
     redirect('/login.html');
   }
+}
+
+// A Telegram link (/?mail=<thread>) survives the trip through the login page
+function openStartView() {
+  const id = Number(new URLSearchParams(location.search).get('mail') || sessionStorage.getItem('pendingMail'));
+  sessionStorage.removeItem('pendingMail');
+  if (!id) return switchView('accounting');
+  history.replaceState(null, '', '/');
+  switchView('mail');
+  loadMailboxes().then(() => openThread(id));
 }
 
 // ── View switching ─────────────────────────────────────────────────────────────
@@ -60,6 +71,7 @@ function switchView(view) {
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
   const titles    = { orders: 'Orders', deals: 'Sandoriai', accounting: 'Dashboard', products: 'Products', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys',
+    mail: 'Laiškai',
     'or-dashboard': 'Outreach', 'or-campaigns': 'Campaigns', 'or-leads': 'Leads', 'or-inbox': 'Inbox', 'or-mailboxes': 'Mailboxes', 'or-warmup': 'Warmup', 'or-suppressions': 'Suppressions' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
   document.getElementById('page-title').textContent = titles[view] || view;
@@ -69,7 +81,7 @@ function switchView(view) {
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['calculator','production','invoices','clients','inv-create','todos'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['calculator','production','invoices','clients','inv-create','todos','mail'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
@@ -82,6 +94,7 @@ function switchView(view) {
   if (view === 'invoices')   initInvoices();
   if (view === 'clients')    initClients();
   if (view === 'todos')      initTodos();
+  if (view === 'mail')       initMail();
   if (typeof orOnView === 'function') orOnView(view); // starts/stops outreach auto-refresh
 
   // Close sidebar on mobile after nav click
@@ -181,6 +194,9 @@ function renderOrders(orders) {
           data-total="${parseFloat(o.total)||0}" title="Redaguoti">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </button>
+        <button class="btn-sf" title="Sukurti užduotį" data-title="${esc(`${isB2b ? 'B2B' : '#' + o.order_id} — ${o.customer_name || ''}`)}"
+          data-store="${storeIdEsc}" data-ref="${isB2b ? 'B2B ' : '#'}${orderIdEsc}" data-email="${esc(o.customer_email || '')}"
+          onclick="openTaskModal({ title: this.dataset.title, store_id: this.dataset.store, order_ref: this.dataset.ref, customer_email: this.dataset.email })">+U</button>
         <button class="btn-sf" onclick="openSfModal('${storeIdEsc}','${orderIdEsc}','${esc(o.customer_name||'')}',${parseFloat(o.total)||0},'${esc(o.currency||'EUR')}')" title="Sąskaita faktūra">SF</button>
         <button class="btn-delete" onclick="deleteOrder('${storeIdEsc}','${orderIdEsc}')" title="Ištrinti">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
@@ -561,7 +577,11 @@ function toast(msg, type = 'success') {
   toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
 }
 
-function redirect(path) { window.location.href = path; }
+function redirect(path) {
+  const thread = new URLSearchParams(location.search).get('mail');
+  if (thread) sessionStorage.setItem('pendingMail', thread);
+  window.location.href = path;
+}
 
 function esc(str) {
   return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

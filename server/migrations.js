@@ -48,6 +48,58 @@ const MIGRATIONS = [
     ALTER TABLE accounting_entries ADD COLUMN sheet_key TEXT;
     ALTER TABLE accounting_entries ADD COLUMN sheet_note TEXT;
   `)],
+
+  ['004_inbox', db => db.exec(`
+    CREATE TABLE inbox_mailboxes (
+      store_id TEXT PRIMARY KEY,
+      signature TEXT DEFAULT '',
+      notify INTEGER DEFAULT 1,
+      backfilled_at TEXT,
+      last_sync_at TEXT,
+      last_error TEXT,
+      retry_after TEXT
+    );
+    CREATE TABLE inbox_folders (
+      store_id TEXT NOT NULL, role TEXT NOT NULL, path TEXT NOT NULL,
+      uidvalidity TEXT, last_uid INTEGER DEFAULT 0,
+      PRIMARY KEY (store_id, role)
+    );
+    CREATE TABLE inbox_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      store_id TEXT NOT NULL,
+      message_id TEXT NOT NULL,
+      thread_id INTEGER,
+      folder TEXT NOT NULL,          -- inbox | sent | archive | gone
+      uid INTEGER,
+      direction TEXT NOT NULL,       -- in | out
+      from_name TEXT, from_email TEXT, reply_to TEXT,
+      to_list TEXT, cc_list TEXT,
+      subject TEXT, date TEXT,
+      in_reply_to TEXT, refs TEXT,
+      body_text TEXT, body_html TEXT, snippet TEXT,
+      attachments TEXT DEFAULT '[]',
+      seen INTEGER DEFAULT 0, flagged INTEGER DEFAULT 0, answered INTEGER DEFAULT 0,
+      automated TEXT DEFAULT '',
+      notify_state TEXT DEFAULT 'none', notify_attempts INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(store_id, message_id)
+    );
+    CREATE INDEX idx_inbox_thread ON inbox_messages(thread_id, date);
+    CREATE INDEX idx_inbox_folder ON inbox_messages(folder, date);
+    CREATE INDEX idx_inbox_from ON inbox_messages(from_email);
+    CREATE INDEX idx_inbox_notify ON inbox_messages(notify_state);
+  `)],
+
+  ['005_todo_links', db => db.exec(`
+    ALTER TABLE todos ADD COLUMN store_id TEXT;
+    ALTER TABLE todos ADD COLUMN customer_email TEXT;
+    ALTER TABLE todos ADD COLUMN order_ref TEXT;
+    ALTER TABLE todos ADD COLUMN deal_id INTEGER;
+    ALTER TABLE todos ADD COLUMN thread_id INTEGER;
+    ALTER TABLE todos ADD COLUMN remind INTEGER DEFAULT 0;
+    ALTER TABLE todos ADD COLUMN reminded_at TEXT;
+    ALTER TABLE todos ADD COLUMN overdue_reminded_at TEXT;
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

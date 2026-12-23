@@ -121,6 +121,8 @@ class TelegramService {
   // ── Callback handler ────────────────────────────────────────────────────────
 
   async handleCallback(callbackQuery) {
+    // only the authorised chat may change production statuses
+    if (String(callbackQuery.message?.chat?.id) !== String(this.chatId)) return;
     const [action, storeId, orderIdStr] = (callbackQuery.data || '').split('|');
     const orderId = parseInt(orderIdStr);
 

@@ -1,4 +1,4 @@
-const CACHE = 'mossbloom-v2';
+const CACHE = 'mossbloom-v3';
 const PRECACHE = [
   '/',
   '/css/styles.css',
@@ -32,14 +32,15 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  // Cache-first for static assets
+  // Network-first so a deploy takes effect at once; the cache is the offline fallback
+  if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
-      if (res.ok && e.request.method === 'GET') {
+    fetch(e.request).then(res => {
+      if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy));
       }
       return res;
-    }))
+    }).catch(() => caches.match(e.request))
   );
 });

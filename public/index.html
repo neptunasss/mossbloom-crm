@@ -55,6 +55,12 @@
         Sandoriai
       </a>
 
+      <a href="#" class="nav-item" data-view="mail">
+        <i data-lucide="mail-open" class="nav-icon"></i>
+        Laiškai
+        <span class="or-nav-badge" id="mail-nav-badge" hidden></span>
+      </a>
+
       <div class="nav-section-label">Operations</div>
       <a href="#" class="nav-item" data-view="products">
         <i data-lucide="package" class="nav-icon"></i>
@@ -930,6 +936,106 @@
       <div class="content-body" id="or-suppressions-root"></div>
     </div>
 
+<!-- ── Todos View ── -->
+<div class="view" id="view-todos" hidden>
+  <div class="content-body">
+
+    <!-- Stats row -->
+    <div class="todos-stats-row" id="todos-stats-row">
+      <div class="todos-stat-card">
+        <div class="todos-stat-label">Aktyvios užduotys</div>
+        <div class="todos-stat-value" id="todo-stat-active">—</div>
+      </div>
+      <div class="todos-stat-card">
+        <div class="todos-stat-label">Vėluojančios</div>
+        <div class="todos-stat-value" id="todo-stat-overdue" style="color:var(--red)">—</div>
+      </div>
+      <div class="todos-stat-card">
+        <div class="todos-stat-label">Užbaigta šią savaitę</div>
+        <div class="todos-stat-value" id="todo-stat-week">—</div>
+      </div>
+      <div class="todos-stat-card">
+        <div class="todos-stat-label">Aukšto prioriteto</div>
+        <div class="todos-stat-value" id="todo-stat-high" style="color:var(--red)">—</div>
+      </div>
+    </div>
+
+    <!-- Quick-add row -->
+    <div class="todo-quickadd">
+      <input type="text" id="todo-quick-input" class="todo-quick-input" placeholder="Pridėti užduotį…" autocomplete="off">
+      <div class="todo-priority-dots" id="todo-priority-dots">
+        <span class="todo-dot todo-dot-high" title="Aukštas" data-priority="high"></span>
+        <span class="todo-dot todo-dot-medium active" title="Vidutinis" data-priority="medium"></span>
+        <span class="todo-dot todo-dot-low" title="Žemas" data-priority="low"></span>
+      </div>
+      <input type="date" id="todo-quick-due" class="todo-quick-due" title="Terminas">
+      <button class="btn-primary todo-add-btn" onclick="todoQuickAdd()">+</button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="todos-filter-bar">
+      <div class="seg-control">
+        <button class="seg-btn active" data-todo-status="all" onclick="setTodoStatusFilter('all', this)">Visos</button>
+        <button class="seg-btn" data-todo-status="active" onclick="setTodoStatusFilter('active', this)">Aktyvios</button>
+        <button class="seg-btn" data-todo-status="overdue" onclick="setTodoStatusFilter('overdue', this)">Vėluojančios</button>
+        <button class="seg-btn" data-todo-status="upcoming" onclick="setTodoStatusFilter('upcoming', this)">Artimiausios</button>
+        <button class="seg-btn" data-todo-status="completed" onclick="setTodoStatusFilter('completed', this)">Užbaigtos</button>
+      </div>
+      <div class="todos-filter-right">
+        <div class="seg-control">
+          <button class="seg-btn active" data-todo-pri="all" onclick="setTodoPriFilter('all', this)">Visi</button>
+          <button class="seg-btn" data-todo-pri="high" onclick="setTodoPriFilter('high', this)"><span class="todo-dot todo-dot-high" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Aukštas</button>
+          <button class="seg-btn" data-todo-pri="medium" onclick="setTodoPriFilter('medium', this)"><span class="todo-dot todo-dot-medium" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Vidutinis</button>
+          <button class="seg-btn" data-todo-pri="low" onclick="setTodoPriFilter('low', this)"><span class="todo-dot todo-dot-low" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Žemas</button>
+        </div>
+        <select id="todo-store-filter" class="filter-select" onchange="loadTodos()"></select>
+        <select id="todo-sort" class="filter-select" onchange="loadTodos()">
+          <option value="due_date">Terminas</option>
+          <option value="priority">Prioritetas</option>
+          <option value="created">Sukurta</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Task list -->
+    <div id="todos-list"></div>
+
+    <!-- Empty state -->
+    <div id="todos-empty" class="todos-empty-state" hidden>
+      <div class="todos-empty-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <p>Nėra užduočių. Pridėkite pirmą!</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Customer mail ── -->
+<div class="view" id="view-mail" hidden>
+  <div class="content-body mail-body">
+    <div class="mail-toolbar">
+      <div class="seg-group" id="mail-stores"></div>
+      <div class="seg-group">
+        <button class="seg-btn active" data-mail-view="inbox" onclick="setMailView('inbox', this)">Gauti</button>
+        <button class="seg-btn" data-mail-view="unread" onclick="setMailView('unread', this)">Neskaityti</button>
+        <button class="seg-btn" data-mail-view="starred" onclick="setMailView('starred', this)">Pažymėti</button>
+        <button class="seg-btn" data-mail-view="sent" onclick="setMailView('sent', this)">Išsiųsti</button>
+        <button class="seg-btn" data-mail-view="archive" onclick="setMailView('archive', this)">Archyvas</button>
+      </div>
+      <input type="search" class="filter-select mail-search" placeholder="Ieškoti…" oninput="searchMail(this.value)">
+      <button class="btn-primary" onclick="openCompose({ storeId: mail.store })">Rašyti</button>
+      <button class="btn-secondary" onclick="syncMail(this)">Atnaujinti</button>
+      <button class="btn-secondary" onclick="openMailSettings()">Nustatymai</button>
+    </div>
+    <div class="mail-note" id="mail-note" hidden></div>
+    <div class="mail-layout">
+      <div class="mail-list" id="mail-list"></div>
+      <div class="mail-thread" id="mail-thread"><div class="mail-empty">Pasirinkite laišką</div></div>
+    </div>
+  </div>
+</div>
+
   </main>
 </div>
 
@@ -1471,78 +1577,6 @@
   </div>
 </div>
 
-<!-- ── Todos View ── -->
-<div class="view" id="view-todos" hidden>
-  <div class="content-body">
-
-    <!-- Stats row -->
-    <div class="todos-stats-row" id="todos-stats-row">
-      <div class="todos-stat-card">
-        <div class="todos-stat-label">Aktyvios užduotys</div>
-        <div class="todos-stat-value" id="todo-stat-active">—</div>
-      </div>
-      <div class="todos-stat-card">
-        <div class="todos-stat-label">Vėluojančios</div>
-        <div class="todos-stat-value" id="todo-stat-overdue" style="color:var(--red)">—</div>
-      </div>
-      <div class="todos-stat-card">
-        <div class="todos-stat-label">Užbaigta šią savaitę</div>
-        <div class="todos-stat-value" id="todo-stat-week">—</div>
-      </div>
-      <div class="todos-stat-card">
-        <div class="todos-stat-label">Aukšto prioriteto</div>
-        <div class="todos-stat-value" id="todo-stat-high" style="color:var(--red)">—</div>
-      </div>
-    </div>
-
-    <!-- Quick-add row -->
-    <div class="todo-quickadd">
-      <input type="text" id="todo-quick-input" class="todo-quick-input" placeholder="Pridėti užduotį…" autocomplete="off">
-      <div class="todo-priority-dots" id="todo-priority-dots">
-        <span class="todo-dot todo-dot-high" title="Aukštas" data-priority="high"></span>
-        <span class="todo-dot todo-dot-medium active" title="Vidutinis" data-priority="medium"></span>
-        <span class="todo-dot todo-dot-low" title="Žemas" data-priority="low"></span>
-      </div>
-      <input type="date" id="todo-quick-due" class="todo-quick-due" title="Terminas">
-      <button class="btn-primary todo-add-btn" onclick="todoQuickAdd()">+</button>
-    </div>
-
-    <!-- Filter bar -->
-    <div class="todos-filter-bar">
-      <div class="seg-control">
-        <button class="seg-btn active" data-todo-status="all" onclick="setTodoStatusFilter('all', this)">Visos</button>
-        <button class="seg-btn" data-todo-status="active" onclick="setTodoStatusFilter('active', this)">Aktyvios</button>
-        <button class="seg-btn" data-todo-status="completed" onclick="setTodoStatusFilter('completed', this)">Užbaigtos</button>
-      </div>
-      <div class="todos-filter-right">
-        <div class="seg-control">
-          <button class="seg-btn active" data-todo-pri="all" onclick="setTodoPriFilter('all', this)">Visi</button>
-          <button class="seg-btn" data-todo-pri="high" onclick="setTodoPriFilter('high', this)"><span class="todo-dot todo-dot-high" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Aukštas</button>
-          <button class="seg-btn" data-todo-pri="medium" onclick="setTodoPriFilter('medium', this)"><span class="todo-dot todo-dot-medium" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Vidutinis</button>
-          <button class="seg-btn" data-todo-pri="low" onclick="setTodoPriFilter('low', this)"><span class="todo-dot todo-dot-low" style="display:inline-block;vertical-align:middle;margin-right:4px"></span>Žemas</button>
-        </div>
-        <select id="todo-sort" class="filter-select" onchange="loadTodos()">
-          <option value="due_date">Terminas</option>
-          <option value="priority">Prioritetas</option>
-          <option value="created">Sukurta</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Task list -->
-    <div id="todos-list"></div>
-
-    <!-- Empty state -->
-    <div id="todos-empty" class="todos-empty-state" hidden>
-      <div class="todos-empty-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12l2 2 4-4"/></svg>
-      </div>
-      <p>Nėra užduočių. Pridėkite pirmą!</p>
-    </div>
-
-  </div>
-</div>
-
 <!-- Todo expand/edit modal -->
 <div id="todo-edit-modal" class="modal-overlay" hidden>
   <div class="modal todo-edit-modal-inner">
@@ -1577,6 +1611,22 @@
         <label>Kategorija</label>
         <input type="text" id="todo-edit-category" class="search-input" placeholder="pvz. Darbas, Asmeninis…" style="width:100%;padding-left:10px">
       </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Parduotuvė</label>
+          <select id="todo-edit-store" class="filter-select" style="width:100%"></select>
+        </div>
+        <div class="form-group">
+          <label>Užsakymas (nebūtina)</label>
+          <input type="text" id="todo-edit-order" class="search-input" placeholder="pvz. #1234" style="width:100%;padding-left:10px">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Kliento el. paštas (nebūtina)</label>
+        <input type="email" id="todo-edit-email" class="search-input" style="width:100%;padding-left:10px">
+      </div>
+      <label><input type="checkbox" id="todo-edit-remind"> Priminti per Telegram</label>
+      <div id="todo-edit-link" style="margin-top:8px"></div>
     </div>
     <div class="modal-footer" style="justify-content:space-between">
       <button class="btn-secondary" id="todo-edit-delete-btn" onclick="deleteTodoFromModal()" style="color:var(--red);border-color:var(--red)">Ištrinti</button>
@@ -1585,6 +1635,34 @@
         <button class="btn-primary" onclick="saveTodoEdit()">Išsaugoti</button>
       </div>
     </div>
+  </div>
+</div>
+
+<div id="mail-compose" class="modal-overlay" hidden>
+  <div class="modal or-modal-wide">
+    <div class="modal-header"><h3>Laiškas</h3><button class="btn-icon" onclick="closeCompose()">✕</button></div>
+    <div class="modal-body">
+      <form id="mail-form" onsubmit="return false">
+        <div class="form-group"><label>Nuo</label><select name="store_id"></select></div>
+        <div class="form-group"><label>Kam</label><input type="text" name="to" autocomplete="off"></div>
+        <div class="form-group"><label>Kopija</label><input type="text" name="cc" autocomplete="off"></div>
+        <div class="form-group"><label>Tema</label><input type="text" name="subject"></div>
+        <div class="form-group"><label>Laiškas</label><textarea name="text" rows="12"></textarea></div>
+        <div class="form-group"><label>Priedai (iki 20 MB)</label><input type="file" name="files" multiple></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeCompose()">Atšaukti</button>
+      <button class="btn-primary" id="mail-send-btn" onclick="sendMail()">Siųsti</button>
+    </div>
+  </div>
+</div>
+
+<div id="mail-settings" class="modal-overlay" hidden>
+  <div class="modal or-modal-wide">
+    <div class="modal-header"><h3>Pašto nustatymai</h3><button class="btn-icon" onclick="document.getElementById('mail-settings').hidden = true">✕</button></div>
+    <div class="modal-body" id="mail-settings-body"></div>
+    <div class="modal-footer"><button class="btn-primary" onclick="saveMailSettings()">Išsaugoti</button></div>
   </div>
 </div>
 
@@ -1602,6 +1680,7 @@
 <script src="/js/invoices.js"></script>
 <script src="/js/clients.js"></script>
 <script src="/js/todos.js"></script>
+<script src="/js/mail.js"></script>
 <script src="/js/outreach.js"></script>
 <script>
   if ('serviceWorker' in navigator) {

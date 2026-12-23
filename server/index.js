@@ -42,6 +42,7 @@ app.use('/api/clients',   require('./routes/clients'));
 app.use('/api/todos',     require('./routes/todos'));
 app.use('/api/admin',     require('./routes/admin'));
 app.use('/api/system',    require('./routes/system'));
+app.use('/api/inbox',     require('./routes/inbox'));
 app.use('/api/outreach/warmup', require('./routes/outreach-warmup'));
 app.use('/api/outreach',  require('./routes/outreach'));
 
@@ -135,6 +136,23 @@ app.listen(PORT, () => {
   } else {
     console.log('Google Sheets: not configured — B2B orders and expenses will not sync');
   }
+
+  // Store mailboxes: every minute, each on its own so one failure never delays the others
+  if (process.env.INBOX_DISABLED !== 'true') {
+    const inbox = require('./services/inbox');
+    const mailNotify = require('./services/mail-notify');
+    for (const box of require('./services/mail-config').all()) {
+      if (!box.configured) continue;
+      const tick = () => inbox.syncMailbox(box.store.id)
+        .then(() => mailNotify.flush())
+        .catch(err => console.error(`[inbox] ${box.address}: ${err.message}`));
+      setTimeout(tick, 5000);
+      setInterval(tick, 60 * 1000);
+    }
+  }
+
+  const reminders = require('./services/task-reminders');
+  jobs.schedule('task-reminders', async () => ({ sent: await reminders.sendDue() }), 30 * 60 * 1000, 60000, { retries: 0 });
 
   setTimeout(() => syncProductNames().catch(err => console.error('[product-names]', err.message)), 20000);
 });
