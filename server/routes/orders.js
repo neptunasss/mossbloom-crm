@@ -6,6 +6,9 @@ const { stores, fetchAllStoreOrders } = require('../services/woocommerce');
 const telegram = require('../services/telegram');
 const { addOrderToQueue, markCompletedAsPristatyta, cleanupStaleGauta } = require('../services/production-queue');
 const fx = require('../services/fx');
+const jobs = require('../services/jobs');
+const ledger = require('../services/ledger');
+const stats = require('../services/accounting-stats');
 
 // List orders — WooCommerce cache + B2B manual orders
 router.get('/', requireAuth, (req, res) => {
@@ -49,67 +52,32 @@ router.get('/', requireAuth, (req, res) => {
     }));
   }
 
-  // B2B orders — from b2b_orders table + accounting_entries that have no b2b_orders record
+  // B2B orders — one canonical table, mirrored from the PAJAMOS sheet
   let b2bOrders = [];
-  const includeB2b = !store || store === 'all' || store === 'b2b';
-  const statusOk   = !status || status === 'all' || status === 'completed';
-  if (includeB2b && statusOk) {
-    // Orders created via UI button (b2b_orders table)
-    let b2bQuery  = 'SELECT * FROM b2b_orders WHERE 1=1';
+  if (!store || store === 'all' || store === 'b2b') {
+    let b2bQuery = "SELECT * FROM b2b_orders WHERE status != 'cancelled'";
     const b2bArgs = [];
     if (search) {
-      b2bQuery += ' AND (customer_name LIKE ? OR description LIKE ?)';
+      b2bQuery += ' AND (customer_name LIKE ? OR description LIKE ? OR customer_email LIKE ?)';
       const s = `%${search}%`;
-      b2bArgs.push(s, s);
+      b2bArgs.push(s, s, s);
     }
-    b2bQuery += ' ORDER BY order_date DESC';
-    const uiB2b = db.prepare(b2bQuery).all(...b2bArgs);
-    const uiB2bAcctIds = new Set(uiB2b.map(o => o.accounting_id).filter(Boolean));
-
-    b2bOrders = uiB2b.map(o => ({
+    b2bOrders = db.prepare(b2bQuery).all(...b2bArgs).map(o => ({
       store_id:       'b2b',
       order_id:       o.id,
       customer_name:  o.customer_name,
-      customer_email: '',
-      status:         'completed',
+      customer_email: o.customer_email || '',
+      status:         o.status === 'paid' ? 'completed' : o.status,
       total:          String(o.amount),
       currency:       o.currency || 'EUR',
       date_created:   o.order_date + 'T00:00:00',
       producer_status: null,
       is_b2b:         true,
+      from_sheet:     o.source === 'sheet',
       description:    o.description,
       has_invoice:    o.has_invoice,
-      source:         sourceMap[`b2b:${String(o.id)}`] || null,
-    }));
-
-    // B2B income from accounting_entries without a b2b_orders link (e.g. b2b_import)
-    let aeQuery  = `SELECT id, description, amount, currency, entry_date, notes, reference_id
-      FROM accounting_entries
-      WHERE type='income' AND source IN ('b2b','b2b_import')`;
-    const aeArgs = [];
-    if (search) {
-      aeQuery += ' AND description LIKE ?';
-      aeArgs.push(`%${search}%`);
-    }
-    aeQuery += ' ORDER BY entry_date DESC';
-    const aeB2b = db.prepare(aeQuery).all(...aeArgs)
-      .filter(e => !uiB2bAcctIds.has(e.id));
-
-    b2bOrders.push(...aeB2b.map(e => ({
-      store_id:       'b2b',
-      order_id:       `ae-${e.id}`,
-      customer_name:  e.description || 'B2B',
-      customer_email: '',
-      status:         'completed',
-      total:          String(e.amount),
-      currency:       e.currency || 'EUR',
-      date_created:   e.entry_date + 'T00:00:00',
-      producer_status: null,
-      is_b2b:         true,
-      description:    e.description,
-      has_invoice:    e.notes?.includes('SF') ? 1 : 0,
-      source:         sourceMap[`b2b:ae-${e.id}`] || null,
-    })));
+      source:         sourceMap[`b2b:${o.id}`] || null,
+    })).filter(o => !status || status === 'all' || o.status === status);
   }
 
   const allOrders = [...b2bOrders, ...wcOrders].sort((a, b) =>
@@ -121,9 +89,10 @@ router.get('/', requireAuth, (req, res) => {
   res.json({ orders: sliced, total });
 });
 
-// Create a new B2B manual order
+// Create a B2B order in the CRM. It counts as revenue only once the matching
+// payment row appears in the PAJAMOS sheet (same amount within 45 days).
 router.post('/b2b', requireAuth, (req, res) => {
-  const { customer_name, amount, description, has_invoice, order_date } = req.body;
+  const { customer_name, customer_email, amount, description, has_invoice, order_date } = req.body;
 
   if (!customer_name || !amount || !order_date) {
     return res.status(400).json({ error: 'customer_name, amount ir order_date privalomi' });
@@ -132,20 +101,12 @@ router.post('/b2b', requireAuth, (req, res) => {
   if (!Number.isFinite(amt) || amt <= 0) {
     return res.status(400).json({ error: 'Netinkama suma' });
   }
-
-  const notes = has_invoice ? 'SF išrašyta' : '';
-  const desc  = description || customer_name;
-
-  const acctResult = db.prepare(`
-    INSERT INTO accounting_entries
-      (type, source, store_id, description, amount, currency, entry_date, category, notes)
-    VALUES ('income', 'b2b', 'b2b', ?, ?, 'EUR', ?, 'Pardavimai', ?)
-  `).run(desc, amt, order_date, notes);
+  const desc = description || customer_name;
 
   const orderResult = db.prepare(`
-    INSERT INTO b2b_orders (customer_name, amount, currency, description, has_invoice, order_date, accounting_id)
-    VALUES (?, ?, 'EUR', ?, ?, ?, ?)
-  `).run(customer_name, amt, description || '', has_invoice ? 1 : 0, order_date, acctResult.lastInsertRowid);
+    INSERT INTO b2b_orders (customer_name, customer_email, amount, currency, description, has_invoice, order_date, source, status, name_locked)
+    VALUES (?, ?, ?, 'EUR', ?, ?, ?, 'manual', 'pending', 1)
+  `).run(customer_name, customer_email || '', amt, description || '', has_invoice ? 1 : 0, order_date);
 
   // Auto-add to production queue
   try {
@@ -164,8 +125,13 @@ router.post('/b2b', requireAuth, (req, res) => {
   });
 });
 
-// Standalone sync function — used by the route AND by startup/interval auto-sync
-async function runSync() {
+// Standalone sync function — used by the route AND by startup/interval auto-sync.
+// A second caller while one is running shares its result.
+function runSync() {
+  return jobs.run('woocommerce-sync', syncStores, { retries: 0 });
+}
+
+async function syncStores() {
   const results = [];
   console.log('[sync] starting for', stores.map(s => `${s.id}(url=${s.url},key=${s.key ? 'set' : 'MISSING'})`).join(', '));
 
@@ -222,6 +188,12 @@ async function runSync() {
         if (['processing', 'on-hold'].includes(order.status)) {
           addOrderToQueue(store.id, order);
         }
+      }
+
+      // A newly connected store: its existing orders are history, never announce them
+      if (!wasSyncedBefore) {
+        const mark = db.prepare('INSERT OR IGNORE INTO telegram_notifications (store_id, order_id, message_id, reminded_at) VALUES (?, ?, 0, datetime(\'now\'))');
+        for (const order of orders) mark.run(store.id, order.id);
       }
 
       if (wasSyncedBefore && telegram.configured) {
@@ -282,7 +254,7 @@ router.patch('/:storeId/:orderId/producer-status', requireAuth, (req, res) => {
 // Last sync info per store
 router.get('/sync-status', requireAuth, async (req, res) => {
   const rate = await fx.getDkkPerEur().catch(() => 7.46);
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = stats.today().slice(0, 7);
 
   const statuses = stores.map(store => {
     const last = db.prepare(
@@ -291,14 +263,10 @@ router.get('/sync-status', requireAuth, async (req, res) => {
 
     const { cnt } = db.prepare('SELECT COUNT(*) as cnt FROM orders_cache WHERE store_id = ?').get(store.id);
 
-    const monthRows = db.prepare(
-      `SELECT total, currency FROM orders_cache
-       WHERE store_id = ? AND substr(date_created,1,7) = ?
-         AND status NOT IN ('cancelled','refunded','failed')`
-    ).all(store.id, thisMonth);
-
-    const monthOrders  = monthRows.length;
-    const monthRevenue = monthRows.reduce((s, r) => s + fx.toEur(parseFloat(r.total) || 0, r.currency, rate), 0);
+    const sales = ledger.getRows(db, rate, `${thisMonth}-01`, `${thisMonth}-31`)
+      .filter(r => r.type === 'income' && r.paid && r.storeKey === store.id);
+    const monthOrders  = sales.length;
+    const monthRevenue = sales.reduce((s, r) => s + r.amountEUR, 0);
 
     return {
       store: store.id,
@@ -356,16 +324,23 @@ router.patch('/:storeId/:orderId', requireAuth, (req, res) => {
 
   try {
     if (storeId === 'b2b') {
-      if (!String(orderId).startsWith('ae-')) {
-        const fields = [];
-        const vals   = [];
-        if (customer_name !== undefined) { fields.push('customer_name = ?'); vals.push(customer_name); }
-        if (amount       !== undefined) { fields.push('amount = ?');        vals.push(parseFloat(amount)); }
-        if (description  !== undefined) { fields.push('description = ?');   vals.push(description); }
-        if (fields.length) {
-          vals.push(parseInt(orderId));
-          db.prepare(`UPDATE b2b_orders SET ${fields.join(', ')} WHERE id = ?`).run(...vals);
-        }
+      const order = db.prepare('SELECT * FROM b2b_orders WHERE id = ?').get(parseInt(orderId));
+      if (!order) return res.status(404).json({ error: 'Įrašas nerastas' });
+      const { customer_email, vat_rate } = req.body;
+      const fields = [];
+      const vals   = [];
+      const set = (col, v) => { fields.push(`${col} = ?`); vals.push(v); };
+      if (customer_name !== undefined && customer_name !== order.customer_name) { set('customer_name', customer_name); set('name_locked', 1); }
+      if (customer_email !== undefined) set('customer_email', customer_email);
+      if (description !== undefined) set('description', description);
+      if (vat_rate !== undefined && Number(vat_rate) >= 0 && Number(vat_rate) < 100) set('vat_rate', Number(vat_rate));
+      if (amount !== undefined && Math.abs(parseFloat(amount) - order.amount) > 0.001) {
+        if (order.source === 'sheet') return res.status(409).json({ error: 'Sumą keiskite Google Sheets lentelėje' });
+        set('amount', parseFloat(amount));
+      }
+      if (fields.length) {
+        vals.push(order.id);
+        db.prepare(`UPDATE b2b_orders SET ${fields.join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...vals);
       }
     } else {
       const fields = [];
@@ -387,23 +362,14 @@ router.delete('/:storeId/:orderId', requireAuth, (req, res) => {
   const { storeId, orderId } = req.params;
   try {
     if (storeId === 'b2b') {
-      if (String(orderId).startsWith('ae-')) {
-        const aeId = parseInt(orderId.slice(3));
-        const ae = db.prepare('SELECT source FROM accounting_entries WHERE id = ?').get(aeId);
-        // b2b_import entries are re-imported from the hardcoded list — block deletion to prevent confusion
-        if (!ae) return res.status(404).json({ error: 'Įrašas nerastas' });
-        if (ae.source === 'b2b_import') {
-          return res.status(403).json({ error: 'Šis B2B įrašas importuotas automatiškai ir negali būti ištrintas' });
-        }
-        db.prepare('DELETE FROM accounting_entries WHERE id = ?').run(aeId);
-      } else {
-        const b2b = db.prepare('SELECT accounting_id FROM b2b_orders WHERE id = ?').get(parseInt(orderId));
-        if (b2b?.accounting_id) {
-          db.prepare('DELETE FROM accounting_entries WHERE id = ?').run(b2b.accounting_id);
-        }
-        db.prepare('DELETE FROM b2b_orders WHERE id = ?').run(parseInt(orderId));
-        db.prepare("DELETE FROM production_queue WHERE store_id = 'b2b' AND order_id = ?").run(String(orderId));
+      const order = db.prepare('SELECT source, status FROM b2b_orders WHERE id = ?').get(parseInt(orderId));
+      if (!order) return res.status(404).json({ error: 'Įrašas nerastas' });
+      if (order.source === 'sheet' && order.status === 'paid') {
+        return res.status(403).json({ error: 'Šis užsakymas yra Google Sheets (PAJAMOS) — ištrinkite jį ten' });
       }
+      // kept in the database as cancelled, never hard-deleted
+      db.prepare("UPDATE b2b_orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").run(parseInt(orderId));
+      db.prepare("DELETE FROM production_queue WHERE store_id = 'b2b' AND order_id = ?").run(String(orderId));
     } else {
       db.prepare('UPDATE orders_cache SET hidden = 1 WHERE store_id = ? AND order_id = ?')
         .run(storeId, parseInt(orderId));

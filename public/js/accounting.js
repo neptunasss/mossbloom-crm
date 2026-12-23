@@ -1,10 +1,8 @@
 'use strict';
 
 const ACCT_STORE = {
-  bloom_lt:     { name: 'bloom.lt' },
-  mossbloom_dk: { name: 'mossbloom.dk' },
-  mossbloom_de: { name: 'mossbloom.de' },
-  b2b:          { name: 'B2B' },
+  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { name: s.name }])),
+  b2b: { name: 'B2B' },
 };
 
 const SOURCE_BADGE = {
@@ -188,7 +186,7 @@ function renderStatCard(card, stats) {
   let sparkHtml = '';
   if (card.isXl && acctChartData && acctChartData.length >= 2) {
     const last6 = acctChartData.slice(-6).map(m =>
-      card.key === 'income' ? (m.incomeEUR || 0) : (m.incomeEUR - m.expensesEUR || 0)
+      card.key === 'income' ? (m.incomeEUR || 0) : (m.profitEUR || 0)
     );
     const color = card.key === 'income' ? '#34c759' : '#007aff';
     sparkHtml = sparklineSvg(last6, color);
@@ -198,6 +196,8 @@ function renderStatCard(card, stats) {
     <span class="acct-stat-label">${card.label}</span>
     <div class="acct-stat-value">${val}</div>
     ${renderChange(s.changePct, s.changeAbs, card.fmt, card.key === 'expenses' ? 'expense' : col)}
+    ${card.key === 'income' && stats.netIncome ? `<div class="acct-pvm-detail">Be PVM ${fmtEUR(stats.netIncome.value)} · PVM ${fmtEUR(stats.vat.value)}${stats.outstanding.value ? ` · Neapmokėta ${fmtEUR(stats.outstanding.value)}` : ''}</div>` : ''}
+    ${card.key === 'profit' && stats.expenses ? `<div class="acct-pvm-detail">Pajamos be PVM minus išlaidos ${fmtEUR(stats.expenses.value)}</div>` : ''}
     ${sparkHtml}
   </div>`;
 }
@@ -245,10 +245,8 @@ function renderChart(months) {
       data: {
         labels,
         datasets: [
-          { label: 'bloom.lt',     data: months.map(m => m.stores?.bloom_lt || 0),     backgroundColor: 'rgba(34,197,94,0.9)',  borderRadius: 4, stack: 'income' },
-          { label: 'mossbloom.dk', data: months.map(m => m.stores?.mossbloom_dk || 0), backgroundColor: 'rgba(34,197,94,0.55)', borderRadius: 4, stack: 'income' },
-          { label: 'mossbloom.de', data: months.map(m => m.stores?.mossbloom_de || 0), backgroundColor: 'rgba(34,197,94,0.35)', borderRadius: 4, stack: 'income' },
-          { label: 'B2B',          data: months.map(m => m.stores?.b2b || 0),          backgroundColor: 'rgba(34,197,94,0.2)',  borderRadius: 4, stack: 'income' },
+          ...window.STORE_LIST.map(s => ({ label: s.name, data: months.map(m => m.stores?.[s.id] || 0), backgroundColor: s.color, borderRadius: 4, stack: 'income' })),
+          { label: 'B2B', data: months.map(m => m.stores?.b2b || 0), backgroundColor: '#7c3aed', borderRadius: 4, stack: 'income' },
         ],
       },
       options: chartOptions(tickColor, true),
@@ -324,7 +322,7 @@ function renderExpensesChart(expData) {
   if (!ctx) return;
   if (acctExpensesChart) acctExpensesChart.destroy();
 
-  const CAT_ORDER = ['Žaliavos', 'Darbo užmokestis', 'Reklama', 'Mokesčiai', 'Paslaugos', 'Siuntimas', 'Kitos išlaidos', 'Kita'];
+  const CAT_ORDER = ['Žaliavos', 'Darbo užmokestis', 'Reklama', 'Mokesčiai', 'Paslaugos', 'Siuntimas', 'Nuoma', 'Transportas', 'Komisiniai', 'Kitos išlaidos', 'Kita'];
   const byCategory = expData.byCategory || {};
   const total = expData.total || 1;
 
@@ -431,6 +429,7 @@ function renderForecastPanel(forecast, pvm) {
     <div class="forecast-item"><span>Prognozė</span><span class="forecast-val">${fmtEUR(projected)}</span></div>
     <div class="forecast-item"><span>Metinis tempas</span><span class="forecast-val">${fmtEUR(yearlyPace)}/m.</span></div>
     <div class="forecast-item"><span>Tikslas (€100k/m.)</span><span class="forecast-val">${fmtEUR(targetMonthly)}/mėn</span></div>
+    <div class="forecast-item"><span>Šiais metais</span><span class="forecast-val">${fmtEUR(forecast.yearRevenue)} (${Math.round(forecast.yearRevenue / forecast.annualTarget * 100)}%)</span></div>
     <div class="forecast-item"><span>Skirtumas</span><span class="forecast-val">${gapFmt}</span></div>
     ${reikaLine}
     ${pvmLine}
@@ -490,12 +489,12 @@ function renderEntries(entries) {
       <td>${storeBadge(e)}</td>
       <td class="num ${amtCls}">${amtPfx}${fmtEUR(e.amountEUR)}</td>
       <td class="acct-tx-actions">
-        <button type="button" class="acct-icon-btn" onclick="openFileModal(null,null,null,${e.id})" title="Failai">
+        ${typeof e.id === 'number' ? `<button type="button" class="acct-icon-btn" onclick="openFileModal(null,null,null,${e.id})" title="Failai">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-        </button>
-        <button type="button" class="acct-icon-btn acct-icon-del" onclick="deleteAcctEntry(${e.id})" title="Ištrinti">
+        </button>` : ''}
+        ${e.deletable ? `<button type="button" class="acct-icon-btn acct-icon-del" onclick="deleteAcctEntry(${e.id})" title="Ištrinti">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-        </button>
+        </button>` : ''}
       </td>
     </tr>`;
   }).join('');
@@ -518,12 +517,9 @@ async function syncAccounting() {
   if (icon) icon.style.animation = 'acct-spin 0.9s linear infinite';
 
   try {
-    const { results } = await api('/api/accounting/sync', { method: 'POST' });
-    const wc = results.woocommerce, sa = results.sandoriai;
-    const parts = [];
-    if (wc.added) parts.push(`WC: +${wc.added}`);
-    if (sa.added) parts.push(`Sandoriai: +${sa.added}`);
-    if (parts.length) toast(parts.join(' · '));
+    const { results } = await api('/api/orders/sync', { method: 'POST' });
+    const failed = results.filter(r => r.status === 'error');
+    if (failed.length) toast('Nepavyko: ' + failed.map(r => r.name).join(', '), 'error');
     await loadAccounting(true);
   } catch (err) {
     toast('Klaida: ' + err.message, 'error');
@@ -547,8 +543,7 @@ async function syncSheetsAccounting() {
         : 'Sinchronizacija praleista', 'error');
       return;
     }
-    const exp = results.expenses;
-    toast(`Sheets: išlaidos +${exp.added} (${exp.skipped} jau yra)`);
+    toast(`Sheets: B2B +${results.b2b.added} (atnaujinta ${results.b2b.updated}), išlaidos +${results.expenses.added} (atnaujinta ${results.expenses.updated})`);
     await loadAccounting(true);
   } catch (err) {
     toast('Klaida: ' + err.message, 'error');
@@ -654,8 +649,8 @@ function renderRecentOrdersPanel(orders) {
     return;
   }
 
-  const STORE_LABEL = { bloom_lt: 'LT', mossbloom_dk: 'DK', mossbloom_de: 'DE', b2b: 'B2B' };
-  const STORE_COLOR = { bloom_lt: '#2ea043', mossbloom_dk: '#1f6feb', mossbloom_de: '#da3633', b2b: '#7c3aed' };
+  const STORE_LABEL = { ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, s.label])), b2b: 'B2B' };
+  const STORE_COLOR = { ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, s.color])), b2b: '#7c3aed' };
 
   el.innerHTML = orders.map(o => {
     const label = STORE_LABEL[o.store_id] || (o.is_b2b ? 'B2B' : '?');

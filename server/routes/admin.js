@@ -32,7 +32,10 @@ router.get('/backups', requireAuth, (req, res) => {
 // Download the live database file right now
 router.get('/backups/db', requireAuth, (req, res) => {
   if (!fs.existsSync(DB_PATH)) return res.status(404).json({ error: 'Database file not found' });
-  res.download(DB_PATH, `mossbloom-${new Date().toISOString().slice(0, 10)}.db`);
+  // snapshot first: the live file alone lacks what is still in the WAL
+  const name = `manual-${Date.now()}.db`;
+  const snapshot = require('../database').backupTo(name);
+  res.download(snapshot, `mossbloom-${new Date().toISOString().slice(0, 10)}.db`, () => fs.rmSync(snapshot, { force: true }));
 });
 
 // Download a specific daily backup by filename

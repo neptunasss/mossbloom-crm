@@ -15,25 +15,27 @@ if (!fs.existsSync(DATA_DIR)) {
 
 const dbPath = path.join(DATA_DIR, 'mossbloom.db');
 
-// Auto-backup: keep last 7 daily backups before opening the database
-(function autoBackup() {
-  if (!fs.existsSync(dbPath)) return;
-  const backupDir = path.join(DATA_DIR, 'backups');
-  if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir);
-  const today = new Date().toISOString().slice(0, 10);
-  const dest = path.join(backupDir, `mossbloom-${today}.db`);
-  if (!fs.existsSync(dest)) {
-    fs.copyFileSync(dbPath, dest);
-    console.log(`[db] backup created: backups/mossbloom-${today}.db`);
-  }
-  // Prune backups older than 7 days
-  const files = fs.readdirSync(backupDir).filter(f => f.startsWith('mossbloom-') && f.endsWith('.db')).sort();
-  while (files.length > 7) {
-    fs.unlinkSync(path.join(backupDir, files.shift()));
-  }
-})();
-
+const isExisting = fs.existsSync(dbPath);
 const db = new Database(dbPath);
+const backupDir = path.join(DATA_DIR, 'backups');
+
+// Consistent snapshot, including data still in the WAL file (a plain file copy misses it).
+function backupTo(filename) {
+  if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir);
+  const dest = path.join(backupDir, filename);
+  if (!fs.existsSync(dest)) {
+    db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+    console.log(`[db] backup created: backups/${filename}`);
+  }
+  return dest;
+}
+
+// Daily backup on start, keep the last 7
+if (isExisting) {
+  backupTo(`mossbloom-${new Date().toISOString().slice(0, 10)}.db`);
+  const files = fs.readdirSync(backupDir).filter(f => /^mossbloom-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+  while (files.length > 7) fs.unlinkSync(path.join(backupDir, files.shift()));
+}
 
 db.exec('PRAGMA journal_mode = WAL');
 // Web server and outreach worker are separate processes sharing this file —
@@ -646,13 +648,17 @@ db.exec(`
 `);
 
 
+// ── Versioned migrations (each runs once, in a transaction, after a backup) ──
+require('./migrations')(db, { backupTo, isExisting });
+
 // Create default admin user if not exists
 const existing = db.prepare('SELECT id FROM users WHERE username = ?').get('admin');
 if (!existing) {
   const password = process.env.ADMIN_PASSWORD || 'mossbloom2024';
   const hash = bcrypt.hashSync(password, 10);
   db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run('admin', hash);
-  console.log(`Admin user created — password: ${password}`);
+  console.log('Admin user created (password from ADMIN_PASSWORD)');
 }
 
+db.backupTo = backupTo;
 module.exports = db;

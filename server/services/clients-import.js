@@ -39,38 +39,14 @@ function importClientsFromOrders() {
     wcCount++;
   }
 
-  // ── B2B: from accounting_entries (source='b2b' or 'b2b_import') ───────────
-  // Use description as client name — each unique description becomes a B2B client
-  const aeRows = db.prepare(`
-    SELECT DISTINCT description FROM accounting_entries
-    WHERE type = 'income' AND source IN ('b2b', 'b2b_import')
-      AND description IS NOT NULL AND description != ''
-    ORDER BY entry_date DESC
-  `).all();
-
+  // ── B2B: only names a person has confirmed (sheet notes are not client names) ──
   let b2bCount = 0;
-  for (const row of aeRows) {
-    const name = (row.description || '').trim();
-    if (!name) continue;
-    const exists = db.prepare(
-      "SELECT id FROM clients WHERE name = ? AND type = 'b2b'"
-    ).get(name);
-    if (!exists) {
-      db.prepare(`INSERT INTO clients (name, type, source) VALUES (?, 'b2b', 'b2b')`).run(name);
-      b2bCount++;
-    }
-  }
-
-  // Also from b2b_orders table (UI-created orders)
-  const b2bUIRows = db.prepare('SELECT DISTINCT customer_name FROM b2b_orders').all();
-  for (const row of b2bUIRows) {
+  const b2bRows = db.prepare("SELECT DISTINCT customer_name FROM b2b_orders WHERE name_locked = 1 AND status != 'cancelled'").all();
+  for (const row of b2bRows) {
     const name = (row.customer_name || '').trim();
     if (!name) continue;
-    const exists = db.prepare(
-      "SELECT id FROM clients WHERE name = ? AND type = 'b2b'"
-    ).get(name);
-    if (!exists) {
-      db.prepare(`INSERT INTO clients (name, type, source) VALUES (?, 'b2b', 'b2b')`).run(name);
+    if (!db.prepare("SELECT id FROM clients WHERE name = ? AND type = 'b2b'").get(name)) {
+      db.prepare("INSERT INTO clients (name, type, source) VALUES (?, 'b2b', 'b2b')").run(name);
       b2bCount++;
     }
   }

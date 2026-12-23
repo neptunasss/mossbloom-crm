@@ -1,9 +1,10 @@
 'use strict';
 
+// Google Sheets is the source of truth for B2B income (PAJAMOS tabs, TIPAS
+// "B2B ORDER") and for expenses (IŠLAIDOS tabs). The database mirrors it.
 const { google } = require('googleapis');
 const db = require('../database');
-
-const SHEET_EXPENSE = 'IŠLAIDOS 2026';
+const { matchRows } = require('./sheet-match');
 
 const CRM_CATEGORIES = [
   'Pardavimai', 'Žaliavos', 'Darbo užmokestis', 'Reklama',
@@ -11,404 +12,280 @@ const CRM_CATEGORIES = [
   'Nuoma', 'Transportas', 'Komisiniai', 'Kita',
 ];
 
-const CATEGORY_MAP = {
-  žaliavos: 'Žaliavos',
-  zaliavos: 'Žaliavos',
-  materials: 'Žaliavos',
-  materialai: 'Žaliavos',
-  žaliava: 'Žaliavos',
-  samanos: 'Žaliavos',
-  rėmai: 'Žaliavos',
-  remai: 'Žaliavos',
-  nuoma: 'Nuoma',
-  rent: 'Nuoma',
-  reklama: 'Reklama',
-  ads: 'Reklama',
-  advertising: 'Reklama',
-  'google ads': 'Reklama',
-  'facebook ads': 'Reklama',
-  transportas: 'Transportas',
-  transport: 'Transportas',
-  pristatymas: 'Transportas',
-  siuntimas: 'Siuntimas',
-  siuntimo: 'Siuntimas',
-  'darbo užmokestis': 'Darbo užmokestis',
-  'darbo uzmokestis': 'Darbo užmokestis',
-  atlyginimai: 'Darbo užmokestis',
-  atlyginimas: 'Darbo užmokestis',
-  alga: 'Darbo užmokestis',
-  salary: 'Darbo užmokestis',
-  darbuotojai: 'Darbo užmokestis',
-  mokesčiai: 'Mokesčiai',
-  mokesciai: 'Mokesčiai',
-  pvm: 'Mokesčiai',
-  sodra: 'Mokesčiai',
-  vmi: 'Mokesčiai',
-  taxes: 'Mokesčiai',
-  paslaugos: 'Paslaugos',
-  services: 'Paslaugos',
-  'b2b paslaugos': 'Paslaugos',
-  'kitos išlaidos': 'Kitos išlaidos',
-  'kitos islaidos': 'Kitos išlaidos',
-  'kitos prekės': 'Kitos išlaidos',
-  'kitos preke': 'Kitos išlaidos',
-  komisiniai: 'Komisiniai',
-  commission: 'Komisiniai',
-  kita: 'Kita',
-  other: 'Kita',
-  kitos: 'Kita',
-};
+// Checked in order; keys are compared without diacritics
+const CATEGORY_RULES = [
+  [/b2b paslaug|paslaug|services/, 'Paslaugos'],
+  [/samanos|remai|zaliav|material/, 'Žaliavos'],
+  [/nuoma|rent\b/, 'Nuoma'],
+  [/\bads\b|reklama|advertising/, 'Reklama'],
+  [/siunt/, 'Siuntimas'],
+  [/transport|pristatym/, 'Transportas'],
+  [/uzmokest|atlygin|\balga|salary|darbuotoj/, 'Darbo užmokestis'],
+  [/mokesc|\bpvm|sodra|\bvmi|taxes/, 'Mokesčiai'],
+  [/kitos (islaidos|preke)/, 'Kitos išlaidos'],
+  [/komisin|commission/, 'Komisiniai'],
+];
 
-function isConfigured() {
-  return !!(
-    getSheetId() &&
-    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
-    process.env.GOOGLE_SERVICE_ACCOUNT_KEY
-  );
-}
-
-function getSheetId() {
-  return process.env.GOOGLE_SHEET_ID || '1C3CVJq28KZcFsm9mosNTZD9lmXgu5d__yu5Yu-Zghrw';
-}
-
-function getAuthClient() {
-  const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const key   = (process.env.GOOGLE_SERVICE_ACCOUNT_KEY || '').replace(/\\n/g, '\n');
-  if (!email || !key) throw new Error('Google service account credentials not configured');
-
-  return new google.auth.JWT({
-    email,
-    key,
-    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
-  });
-}
-
-function pad(n) { return String(n).padStart(2, '0'); }
-
-/** Excel serial → YYYY-MM-DD; also ISO and DD.MM.YYYY strings from Sheets */
-function parseDateCell(raw) {
-  const s = String(raw ?? '').trim();
-  if (!s) return null;
-
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-
-  const dmy = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
-  if (dmy) return `${dmy[3]}-${pad(dmy[2])}-${pad(dmy[1])}`;
-
-  const n = parseFloat(s.replace(/\s/g, '').replace(',', '.'));
-  if (!Number.isFinite(n)) return null;
-
-  if (n >= 1 && n < 100000) {
-    const d = new Date((n - 25569) * 86400 * 1000);
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-  }
-
-  return null;
-}
-
-function excelSerialToDate(serial) {
-  return parseDateCell(serial);
+function fold(v) {
+  return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
 function mapCategory(tipas) {
   const raw = String(tipas || '').trim();
-  if (!raw) return 'Kita';
-
   if (CRM_CATEGORIES.includes(raw)) return raw;
+  const hit = CATEGORY_RULES.find(([re]) => re.test(fold(raw)));
+  return hit ? hit[1] : 'Kita';
+}
 
-  const key = raw.toLowerCase();
-  if (CATEGORY_MAP[key]) return CATEGORY_MAP[key];
+const pad = n => String(n).padStart(2, '0');
 
-  for (const [pattern, cat] of Object.entries(CATEGORY_MAP)) {
-    if (key.includes(pattern)) return cat;
+/** Sheets serial number, ISO or DD.MM.YYYY → YYYY-MM-DD */
+function parseDateCell(raw) {
+  if (typeof raw === 'number') {
+    if (raw < 1 || raw > 100000) return null;
+    return new Date(Math.round((raw - 25569) * 86400000)).toISOString().slice(0, 10);
   }
-
-  return 'Kita';
+  const s = String(raw ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dmy = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+  return dmy ? `${dmy[3]}-${pad(dmy[2])}-${pad(dmy[1])}` : null;
 }
 
-function slug(s) {
-  return String(s || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9ąčęėįšųūž-]/gi, '')
-    .slice(0, 48) || 'na';
-}
-
-function referenceId(sheetKey, entryType, entryDate, amount, tipas) {
-  const cents = Math.round(Math.abs(amount) * 100);
-  return `gs-${sheetKey}-${entryType}-${entryDate}-${cents}-${slug(tipas)}`;
-}
-
-function normalizeHeader(cell) {
-  return String(cell || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
-
-/** Detect header row and column indices (TRANSAKCIJOS DATA, SUMA, TIPAS, SF, PASTABA) */
-function detectColumns(rows) {
-  const defaultCols = { date: 0, amount: 1, tipas: 2, invoice: 3, note: 4, headerRow: -1 };
-
-  for (let i = 0; i < Math.min(rows.length, 5); i++) {
-    const row = rows[i];
-    if (!row || row.length < 2) continue;
-
-    const cells = row.map(normalizeHeader);
-    const hasDate   = cells.some(c => c.includes('transakcijos') || c === 'data' || c.includes('data'));
-    const hasAmount = cells.some(c => c === 'suma' || c.includes('suma'));
-    const hasTipas   = cells.some(c => c === 'tipas' || c.includes('tipas'));
-
-    if (hasDate && (hasAmount || hasTipas)) {
-      const cols = { ...defaultCols, headerRow: i };
-      cells.forEach((c, idx) => {
-        if (c.includes('transakcijos') || (c.includes('data') && !c.includes('pastaba'))) cols.date = idx;
-        else if (c === 'suma' || c.startsWith('suma')) cols.amount = idx;
-        else if (c === 'tipas' || c.startsWith('tipas')) cols.tipas = idx;
-        else if (c === 'sf' || c.startsWith('sf')) cols.invoice = idx;
-        else if (c.includes('pastaba') || c.includes('note')) cols.note = idx;
-      });
-      return cols;
-    }
-  }
-
-  return defaultCols;
-}
-
-function isHeaderRow(cols, colMap, rowIndex) {
-  if (rowIndex === colMap.headerRow) return true;
-  const c0 = normalizeHeader(cols[colMap.date]);
-  const c1 = normalizeHeader(cols[colMap.amount]);
-  if (c0.includes('transakcijos') || (c0.includes('data') && c1 === 'suma')) return true;
-  if (c1 === 'suma' && normalizeHeader(cols[colMap.tipas]) === 'tipas') return true;
-  return false;
-}
-
+/** Accepts numbers, "€3,025.00", "3.025,00" and "3 025,00" */
 function parseAmount(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw !== 0 ? raw : null;
   let s = String(raw ?? '').trim();
-  if (!s) return null;
-
-  let negative = false;
-  if (/^\(.*\)$/.test(s)) {
-    negative = true;
-    s = s.slice(1, -1);
+  const negative = /^\(.*\)$/.test(s) || /^[€\s]*[-−–]/.test(s);
+  s = s.replace(/[^\d.,]/g, '');
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    // the separator that comes last is the decimal one
+    s = lastComma > lastDot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
   }
-  if (s.startsWith('-') || s.startsWith('−') || s.startsWith('–')) {
-    negative = true;
-    s = s.slice(1);
-  }
-
-  s = s.replace(/\s/g, '');
-  if (s.includes(',') && s.includes('.')) {
-    s = s.replace(/\./g, '').replace(',', '.');
-  } else if (s.includes(',')) {
-    s = s.replace(',', '.');
-  }
-
-  const n = parseFloat(s.replace(/[^\d.]/g, ''));
+  const n = parseFloat(s);
   if (!Number.isFinite(n) || n === 0) return null;
-
-  return Math.abs(n);
+  return negative ? -n : n;
 }
 
-function buildDescription(tipas, note, invoice) {
-  const parts = [];
-  if (tipas) parts.push(String(tipas).trim());
-  if (note)  parts.push(String(note).trim());
-  const base = parts.join(' — ') || 'Google Sheets';
-  if (invoice && String(invoice).trim()) {
-    const inv = String(invoice).trim();
-    if (/^(taip|yes|1|true|sf|✓)$/i.test(inv)) return base;
-    return `${base} (SF: ${inv})`;
+/** Turn a tab's raw values into objects, finding columns by their header names. */
+function parseTab(tab, values) {
+  const headerAt = values.slice(0, 5).findIndex(r => r.map(fold).includes('suma'));
+  if (headerAt < 0) throw Object.assign(new Error(`Tab "${tab}": header row with SUMA not found`), { noRetry: true });
+  const header = values[headerAt].map(fold);
+  const col = test => header.findIndex(test);
+  const at = {
+    date: col(c => c.includes('data')),
+    amount: col(c => c === 'suma'),
+    type: col(c => c === 'tipas'),
+    invoice: col(c => c === 'sf'),
+    note: col(c => c === 'pastaba'),
+    id: col(c => c === 'id' || c === 'crm id'),
+  };
+  if (at.date < 0 || at.amount < 0 || at.type < 0) {
+    throw Object.assign(new Error(`Tab "${tab}": needs TRANSAKCIJOS DATA, SUMA and TIPAS columns`), { noRetry: true });
   }
-  return base;
-}
 
-function buildNotes(invoice, note) {
-  const bits = [];
-  if (invoice && /^(taip|yes|1|true|sf|✓)$/i.test(String(invoice).trim())) {
-    bits.push('SF išrašyta');
-  }
-  if (note && !bits.some(b => b.includes(note))) bits.push(String(note).trim());
-  return bits.join(' · ');
-}
-
-function processRows(rows, entryType, sheetKey, logPrefix) {
-  const insertStmt = db.prepare(`
-    INSERT INTO accounting_entries
-      (type, source, store_id, reference_id, description, amount, currency, entry_date, category, notes)
-    VALUES (?, 'google_sheets', ?, ?, ?, ?, 'EUR', ?, ?, ?)
-  `);
-
-  const existsStmt = db.prepare(`
-    SELECT id FROM accounting_entries WHERE source = 'google_sheets' AND reference_id = ?
-  `);
-
-  const colMap = detectColumns(rows);
-  const dataRows = rows.filter((_, i) => i !== colMap.headerRow && i > colMap.headerRow);
-
-  console.log(`${logPrefix} column map:`, JSON.stringify(colMap));
-  console.log(`${logPrefix} raw rows from API (${rows.length} total, ${dataRows.length} data rows):`);
-  rows.forEach((row, i) => {
-    console.log(`${logPrefix}   [${i}]`, JSON.stringify(row));
-  });
-
-  let added = 0, skipped = 0, errors = 0;
-  const errorSamples = [];
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (!row || row.length < 2) continue;
-    if (isHeaderRow(row, colMap, i)) {
-      console.log(`${logPrefix} row ${i}: skip header`);
-      continue;
-    }
-
-    const rawDate   = row[colMap.date];
-    const rawAmount = row[colMap.amount];
-    const tipas     = row[colMap.tipas];
-    const invoice   = row[colMap.invoice];
-    const note      = row[colMap.note];
-
-    const entryDate = parseDateCell(rawDate);
-    const amount    = parseAmount(rawAmount);
-
-    if (!entryDate || amount == null) {
-      errors++;
-      if (errorSamples.length < 8) {
-        errorSamples.push({ row: i, rawDate, rawAmount, tipas, reason: !entryDate ? 'bad_date' : 'bad_amount' });
-      }
-      console.log(`${logPrefix} row ${i}: PARSE ERROR`, { rawDate, rawAmount, tipas, entryDate, amount });
-      continue;
-    }
-
-    const category = mapCategory(tipas);
-    const storeId  = '';
-    const ref      = referenceId(sheetKey, entryType, entryDate, amount, tipas);
-
-    if (existsStmt.get(ref)) {
-      skipped++;
-      console.log(`${logPrefix} row ${i}: skip duplicate ref=${ref}`);
-      continue;
-    }
-
-    const description = buildDescription(tipas, note, invoice);
-    insertStmt.run(
-      entryType,
-      storeId,
-      ref,
-      description,
+  const rows = [];
+  const invalid = [];
+  values.slice(headerAt + 1).forEach((r, i) => {
+    const type = String(r[at.type] ?? '').trim();
+    const rawAmount = r[at.amount];
+    if (!type && (rawAmount === undefined || rawAmount === '')) return; // empty row
+    const date = parseDateCell(r[at.date]);
+    const amount = parseAmount(rawAmount);
+    if (!date || amount == null) { invalid.push({ tab, row: headerAt + 2 + i, type }); return; }
+    const flag = at.invoice >= 0 ? r[at.invoice] : '';
+    rows.push({
+      tab,
+      date,
       amount,
-      entryDate,
-      category,
-      buildNotes(invoice, note),
-    );
-    added++;
-    console.log(`${logPrefix} row ${i}: INSERTED`, {
-      type: entryType,
-      date: entryDate,
-      amount,
-      category,
-      tipas,
-      ref,
-      description,
+      cents: Math.round(amount * 100),
+      type,
+      note: at.note >= 0 ? String(r[at.note] ?? '').trim() : '',
+      invoice: flag === true || /^(true|taip|yes|1|sf|✓)$/i.test(String(flag).trim()),
+      key: at.id >= 0 && r[at.id] ? String(r[at.id]).trim() : null,
     });
-  }
-
-  if (errorSamples.length) {
-    console.log(`${logPrefix} parse error samples:`, JSON.stringify(errorSamples));
-  }
-
-  return { added, skipped, errors, colMap };
-}
-
-function normalizeSheetTitle(title) {
-  return String(title || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-async function listSheetTabs(sheets) {
-  const meta = await sheets.spreadsheets.get({
-    spreadsheetId: getSheetId(),
-    fields: 'sheets.properties.title',
   });
-  return (meta.data.sheets || []).map(s => s.properties?.title).filter(Boolean);
+  return { rows, invalid };
 }
 
-function resolveTabName(tabs, preferred, keywords) {
-  if (tabs.includes(preferred)) return preferred;
+function isConfigured() {
+  return !!(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_SERVICE_ACCOUNT_KEY && process.env.GOOGLE_SHEET_ID);
+}
 
-  const normPreferred = normalizeSheetTitle(preferred);
-  const match = tabs.find(t => normalizeSheetTitle(t) === normPreferred);
-  if (match) return match;
-
-  const fuzzy = tabs.find(t => {
-    const n = normalizeSheetTitle(t);
-    return keywords.every(kw => n.includes(kw));
+async function fetchTabs() {
+  const auth = new google.auth.JWT({
+    email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+    key: (process.env.GOOGLE_SERVICE_ACCOUNT_KEY || '').replace(/\\n/g, '\n'),
+    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
   });
-  if (fuzzy) {
-    console.log(`[sheets-sync] tab "${preferred}" → resolved as "${fuzzy}"`);
-    return fuzzy;
+  const api = google.sheets({ version: 'v4', auth });
+  const spreadsheetId = process.env.GOOGLE_SHEET_ID;
+  const meta = await api.spreadsheets.get({ spreadsheetId, fields: 'sheets.properties.title' }, { timeout: 20000 });
+  const titles = meta.data.sheets.map(s => s.properties.title);
+
+  const read = async prefix => {
+    // every year's tab, so January does not silently stop the sync
+    const tabs = titles.filter(t => new RegExp(`^${prefix}( \\d{4})?$`).test(fold(t).replace(/\s+/g, ' ')));
+    if (!tabs.length) throw Object.assign(new Error(`No "${prefix}" tab in the spreadsheet`), { noRetry: true });
+    const out = { rows: [], invalid: [], tabs };
+    for (const tab of tabs) {
+      const res = await api.spreadsheets.values.get({
+        spreadsheetId,
+        range: `'${tab.replace(/'/g, "''")}'!A:Z`,
+        valueRenderOption: 'UNFORMATTED_VALUE',
+        dateTimeRenderOption: 'SERIAL_NUMBER',
+      }, { timeout: 20000 });
+      const parsed = parseTab(tab, res.data.values || []);
+      out.rows.push(...parsed.rows);
+      out.invalid.push(...parsed.invalid);
+    }
+    return out;
+  };
+
+  return { income: await read('pajamos'), expenses: await read('islaidos') };
+}
+
+/** Refuse to apply a sync that would drop a large share of stored records at once. */
+function guardRemovals(label, removed, total, force) {
+  if (!force && removed > 3 && removed > total * 0.2) {
+    throw Object.assign(
+      new Error(`${label}: ${removed} of ${total} records are missing from the sheet — nothing was changed. Check the spreadsheet, then sync again with "force".`),
+      { noRetry: true },
+    );
   }
-
-  return preferred;
 }
 
-async function readSheet(sheets, sheetName) {
-  const range = `'${sheetName.replace(/'/g, "''")}'!A:E`;
-  console.log(`[sheets-sync] GET range: ${range}`);
-  const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: getSheetId(),
-    range,
-  });
-  return res.data.values || [];
+const dayGap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+const cents = v => Math.round(v * 100);
+const isB2b = row => /^b2b (order|uzsakym)/.test(fold(row.type));
+
+function mirrorB2b(rows, { force = false } = {}) {
+  const sheet = rows.filter(isB2b);
+  return db.transaction(() => {
+    const records = db.prepare("SELECT * FROM b2b_orders WHERE status != 'cancelled'").all();
+    const synced = r => r.source === 'sheet' && !r.removed_at;
+    const unlinked = r => r.source !== 'sheet';
+    const note = r => fold(r.sheet_note);
+    const { pairs, newRows, orphans } = matchRows(sheet, records, [
+      (s, r) => !!s.key && s.key === r.sheet_key && 0,
+      (s, r) => r.source === 'sheet' && s.tab === r.sheet_tab && s.date === r.order_date && s.cents === cents(r.amount) && fold(s.note) === note(r) && (r.removed_at ? 1 : 0),
+      (s, r) => r.source === 'sheet' && s.date === r.order_date && s.cents === cents(r.amount) && 0,
+      (s, r) => unlinked(r) && s.date === r.order_date && s.cents === cents(r.amount) && 0,
+      (s, r) => synced(r) && !!s.note && fold(s.note) === note(r) && s.cents === cents(r.amount) && dayGap(s.date, r.order_date),
+      (s, r) => synced(r) && !!s.note && fold(s.note) === note(r) && s.date === r.order_date && 0,
+      // entered in the CRM first, paid later: link the payment to that order
+      (s, r) => unlinked(r) && s.cents === cents(r.amount) && dayGap(s.date, r.order_date) <= 45 && dayGap(s.date, r.order_date),
+    ]);
+
+    const gone = orphans.filter(synced);
+    guardRemovals('B2B', gone.length, records.filter(synced).length, force);
+    if (!sheet.length && records.some(synced) && !force) guardRemovals('B2B', records.filter(synced).length, 0, false);
+
+    let updated = 0;
+    for (const [s, r] of pairs) {
+      const same = r.source === 'sheet' && !r.removed_at && r.status === 'paid' && r.order_date === s.date &&
+        cents(r.amount) === s.cents && r.sheet_note === s.note && r.sheet_tab === s.tab &&
+        !!r.has_invoice === s.invoice && (r.sheet_key || null) === (s.key || r.sheet_key || null);
+      if (same) continue;
+      const keepName = r.name_locked || (r.source !== 'sheet' && r.customer_name !== 'B2B užsakymas');
+      db.prepare(`
+        UPDATE b2b_orders SET source = 'sheet', status = 'paid', removed_at = NULL, order_date = ?, amount = ?,
+          has_invoice = ?, sheet_tab = ?, sheet_key = COALESCE(?, sheet_key), sheet_note = ?, customer_name = ?,
+          updated_at = datetime('now') WHERE id = ?
+      `).run(s.date, s.amount, s.invoice ? 1 : 0, s.tab, s.key, s.note,
+        keepName ? r.customer_name : (s.note || 'B2B užsakymas'), r.id);
+      updated++;
+    }
+
+    const insert = db.prepare(`
+      INSERT INTO b2b_orders (customer_name, amount, currency, description, has_invoice, order_date,
+        source, status, sheet_tab, sheet_key, sheet_note, updated_at)
+      VALUES (?, ?, 'EUR', ?, ?, ?, 'sheet', 'paid', ?, ?, ?, datetime('now'))
+    `);
+    for (const s of newRows) {
+      insert.run(s.note || 'B2B užsakymas', s.amount, s.note, s.invoice ? 1 : 0, s.date, s.tab, s.key, s.note);
+    }
+
+    // Nothing is deleted: rows that left the sheet, and old records the sheet
+    // never had, stay visible but stop counting as revenue.
+    for (const r of gone) {
+      db.prepare("UPDATE b2b_orders SET status = 'removed', removed_at = datetime('now') WHERE id = ?").run(r.id);
+    }
+    const unverified = orphans.filter(r => r.source === 'legacy');
+    for (const r of unverified) db.prepare("UPDATE b2b_orders SET status = 'unverified' WHERE id = ?").run(r.id);
+
+    return { sheetRows: sheet.length, added: newRows.length, updated, removed: gone.length, unverified: unverified.length };
+  }).immediate();
 }
 
-async function runSync() {
+function mirrorExpenses(rows, { force = false } = {}) {
+  return db.transaction(() => {
+    const records = db.prepare("SELECT * FROM accounting_entries WHERE source = 'google_sheets' AND type = 'expense'").all();
+    const description = s => [s.type, s.note].filter(Boolean).join(' — ') || 'Google Sheets';
+    const sameText = (s, r) => fold(r.description) === fold(description(s));
+    const sameType = (s, r) => fold(r.description).startsWith(fold(s.type));
+    const amount = (s, r) => cents(r.amount) === s.cents;
+    // earlier imports read "€4,248.00" as 4.248
+    const misread = (s, r) => s.amount >= 1000 && Math.abs(r.amount * 1000 - s.amount) < 0.01;
+    const { pairs, newRows, orphans } = matchRows(rows, records, [
+      (s, r) => !!s.key && s.key === r.sheet_key && 0,
+      (s, r) => s.date === r.entry_date && amount(s, r) && sameText(s, r) && (r.excluded_at ? 1 : 0),
+      (s, r) => s.date === r.entry_date && sameText(s, r) && misread(s, r) && 0,
+      (s, r) => s.date === r.entry_date && amount(s, r) && 0,
+      (s, r) => s.date === r.entry_date && sameType(s, r) && misread(s, r) && 0,
+      (s, r) => !r.excluded_at && sameText(s, r) && amount(s, r) && dayGap(s.date, r.entry_date),
+      (s, r) => !r.excluded_at && s.date === r.entry_date && sameText(s, r) && 0,
+    ]);
+
+    const gone = orphans.filter(r => !r.excluded_at);
+    const active = records.filter(r => !r.excluded_at).length;
+    guardRemovals('Expenses', gone.length, active, force);
+
+    let updated = 0;
+    for (const [s, r] of pairs) {
+      const text = description(s);
+      if (!r.excluded_at && r.entry_date === s.date && cents(r.amount) === s.cents && r.description === text && r.sheet_tab === s.tab) continue;
+      db.prepare(`
+        UPDATE accounting_entries SET entry_date = ?, amount = ?, description = ?, category = ?, notes = ?,
+          sheet_tab = ?, sheet_key = COALESCE(?, sheet_key), sheet_note = ?, excluded_at = NULL WHERE id = ?
+      `).run(s.date, s.amount, text, mapCategory(s.type), s.invoice ? 'SF išrašyta' : '', s.tab, s.key, s.note, r.id);
+      updated++;
+    }
+
+    const insert = db.prepare(`
+      INSERT INTO accounting_entries
+        (type, source, store_id, reference_id, description, amount, currency, entry_date, category, notes, sheet_tab, sheet_key, sheet_note)
+      VALUES ('expense', 'google_sheets', '', '', ?, ?, 'EUR', ?, ?, ?, ?, ?, ?)
+    `);
+    for (const s of newRows) {
+      insert.run(description(s), s.amount, s.date, mapCategory(s.type), s.invoice ? 'SF išrašyta' : '', s.tab, s.key, s.note);
+    }
+    for (const r of gone) db.prepare("UPDATE accounting_entries SET excluded_at = datetime('now') WHERE id = ?").run(r.id);
+
+    return { sheetRows: rows.length, added: newRows.length, updated, excluded: gone.length };
+  }).immediate();
+}
+
+async function runSync(opts = {}) {
   if (!isConfigured()) {
-    console.log('[sheets-sync] skipped — Google credentials not configured');
     return { ok: false, skipped: true, reason: 'not_configured' };
   }
-
-  const auth   = getAuthClient();
-  const sheets = google.sheets({ version: 'v4', auth });
-
-  console.log(`[sheets-sync] reading spreadsheet ${getSheetId()}...`);
-
-  const tabs = await listSheetTabs(sheets);
-  console.log('[sheets-sync] available tabs:', JSON.stringify(tabs));
-
-  const expenseTab = resolveTabName(tabs, SHEET_EXPENSE, ['islaidos', '2026']);
-  console.log(`[sheets-sync] expense tab: "${expenseTab}"`);
-
-  let expenseRows = [];
-  try {
-    expenseRows = await readSheet(sheets, expenseTab);
-    console.log(`[sheets-sync] IŠLAIDOS: read ${expenseRows.length} rows`);
-  } catch (err) {
-    console.error(`[sheets-sync] IŠLAIDOS read failed (tab="${expenseTab}"):`, err.message);
-    throw err;
-  }
-
-  const expense = processRows(expenseRows, 'expense', 'islaidos', '[sheets-sync][IŠLAIDOS]');
-
-  console.log(`[sheets-sync] done — expenses +${expense.added}/${expense.skipped} skip (${expense.errors} err)`);
-
+  const { income, expenses } = await fetchTabs();
+  const b2b = mirrorB2b(income.rows, opts);
+  const exp = mirrorExpenses(expenses.rows, opts);
+  const invalid = [...income.invalid, ...expenses.invalid];
+  console.log(`[sheets-sync] B2B +${b2b.added} ~${b2b.updated} -${b2b.removed}; expenses +${exp.added} ~${exp.updated} -${exp.excluded}; unreadable rows ${invalid.length}`);
   return {
     ok: true,
-    expenseTab,
-    expenses: expense,
-    total: {
-      added:   expense.added,
-      skipped: expense.skipped,
-      errors:  expense.errors,
-    },
+    b2b,
+    expenses: exp,
+    invalid: invalid.slice(0, 20),
+    total: { added: b2b.added + exp.added, skipped: b2b.sheetRows + exp.sheetRows - b2b.added - exp.added, errors: invalid.length },
   };
 }
 
-module.exports = { runSync, isConfigured, excelSerialToDate, parseDateCell, parseAmount };
+module.exports = { runSync, isConfigured, fetchTabs, parseTab, parseAmount, parseDateCell, mapCategory, mirrorB2b, mirrorExpenses };

@@ -41,6 +41,7 @@ app.use('/api/invoices',  require('./routes/invoices'));
 app.use('/api/clients',   require('./routes/clients'));
 app.use('/api/todos',     require('./routes/todos'));
 app.use('/api/admin',     require('./routes/admin'));
+app.use('/api/system',    require('./routes/system'));
 app.use('/api/outreach/warmup', require('./routes/outreach-warmup'));
 app.use('/api/outreach',  require('./routes/outreach'));
 
@@ -87,22 +88,12 @@ function startOutreachWorker() {
 }
 
 app.listen(PORT, () => {
-  const pwd = process.env.ADMIN_PASSWORD || 'mossbloom2024';
   console.log(`\nMossbloom CRM → http://localhost:${PORT}`);
-  console.log(`Login: admin / ${pwd}`);
 
   // ENV CHECK — printed on every startup so Railway logs show config state
   console.log('\n── ENV CHECK ──────────────────────────────────');
   const envCheck = [
-    ['BLOOM_LT_URL',        process.env.BLOOM_LT_URL],
-    ['BLOOM_LT_KEY',        process.env.BLOOM_LT_KEY],
-    ['BLOOM_LT_SECRET',     process.env.BLOOM_LT_SECRET],
-    ['MOSSBLOOM_DK_URL',    process.env.MOSSBLOOM_DK_URL],
-    ['MOSSBLOOM_DK_KEY',    process.env.MOSSBLOOM_DK_KEY],
-    ['MOSSBLOOM_DK_SECRET', process.env.MOSSBLOOM_DK_SECRET],
-    ['MOSSBLOOM_DE_URL',    process.env.MOSSBLOOM_DE_URL],
-    ['MOSSBLOOM_DE_KEY',    process.env.MOSSBLOOM_DE_KEY],
-    ['MOSSBLOOM_DE_SECRET', process.env.MOSSBLOOM_DE_SECRET],
+    ...require('../public/js/stores').flatMap(s => ['URL', 'KEY', 'SECRET'].map(k => [`${s.env}_${k}`, process.env[`${s.env}_${k}`]])),
     ['SESSION_SECRET',      process.env.SESSION_SECRET],
     ['ADMIN_PASSWORD',      process.env.ADMIN_PASSWORD],
     ['TELEGRAM_BOT_TOKEN',  process.env.TELEGRAM_BOT_TOKEN],
@@ -128,63 +119,22 @@ app.listen(PORT, () => {
   }
   console.log('');
 
-  const sheetsSync        = require('./services/sheets-sync');
-  const accountingSync    = require('./services/accounting-sync');
-  const { syncProductNames }    = require('./services/product-names');
+  const jobs       = require('./services/jobs');
+  const sheetsSync = require('./services/sheets-sync');
+  const { syncProductNames }        = require('./services/product-names');
   const { importClientsFromOrders } = require('./services/clients-import');
 
-  async function autoSyncWoo(label) {
-    console.log(`[${label}] WooCommerce sync starting...`);
-    try {
-      const results = await ordersModule.runSync();
-      const total   = results.reduce((sum, r) => sum + (r.count || 0), 0);
-      const summary = results.map(r => r.status === 'success' ? `${r.name}: ${r.count}` : `${r.name}: ${r.status}`).join(', ');
-      console.log(`[${label}] WooCommerce sync complete: ${total} orders (${summary})`);
-    } catch (err) {
-      console.error(`[${label}] WooCommerce sync failed:`, err.message);
-    }
+  jobs.schedule('woocommerce-orders', async () => {
+    const results = await ordersModule.runSync();
+    importClientsFromOrders();
+    return results.map(r => ({ store: r.store, status: r.status, count: r.count }));
+  }, 15 * 60 * 1000, 3000, { retries: 0 });
+
+  if (sheetsSync.isConfigured()) {
+    jobs.schedule('sheets-sync', () => sheetsSync.runSync(), 15 * 60 * 1000, 8000);
+  } else {
+    console.log('Google Sheets: not configured — B2B orders and expenses will not sync');
   }
 
-  async function autoSyncAccounting(label) {
-    try {
-      const { woocommerce: wc, sandoriai: sa } = accountingSync.syncAccountingEntries();
-      console.log(`[${label}] accounting entries: WC +${wc.added}, Sandoriai +${sa.added}`);
-    } catch (err) {
-      console.error(`[${label}] accounting sync failed:`, err.message);
-    }
-  }
-
-  async function autoSyncSheets(label) {
-    try {
-      const sheetResult = await sheetsSync.runSync();
-      if (sheetResult.ok) {
-        console.log(
-          `[${label}] Google Sheets sync complete: +${sheetResult.total.added} new, ` +
-          `${sheetResult.total.skipped} existing`,
-        );
-      }
-    } catch (err) {
-      console.error(`[${label}] Google Sheets sync failed:`, err.message);
-    }
-  }
-
-  setTimeout(async () => {
-    await autoSyncWoo('startup');
-    await autoSyncAccounting('startup');
-    await autoSyncSheets('startup');
-    try {
-      const r = await syncProductNames();
-      console.log(`[startup] product names: LT +${r.lt}, DK +${r.dk}`);
-    } catch (err) {
-      console.error('[startup] product names sync failed:', err.message);
-    }
-    try {
-      importClientsFromOrders();
-    } catch (err) {
-      console.error('[startup] clients import failed:', err.message);
-    }
-  }, 3000);
-
-  setInterval(() => autoSyncWoo('auto-sync'), 30 * 60 * 1000);
-  setInterval(() => autoSyncSheets('sheets-sync'), 6 * 60 * 60 * 1000);
+  setTimeout(() => syncProductNames().catch(err => console.error('[product-names]', err.message)), 20000);
 });
