@@ -16,6 +16,8 @@ function mailbox(storeId) {
     store,
     address: store.mailbox,
     configured: !!env('PASSWORD'),
+    // a second folder that receives incoming mail; a server-side filter files bloom.lt mail there
+    extraInbox: env('EXTRA_FOLDER') || (storeId === 'bloom_lt' ? 'INBOX.Notifications' : ''),
     passwordVar: `${store.env}_MAIL_PASSWORD`,
     imap: {
       host: env('IMAP_HOST') || 'imap.hostinger.com', port: imapPort, secure: imapPort === 993,

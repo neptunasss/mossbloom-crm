@@ -12,7 +12,9 @@ const config = require('./mail-config');
 
 const BACKFILL_DAYS = Number(process.env.INBOX_BACKFILL_DAYS || 180);
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
-const ROLES = ['inbox', 'sent', 'archive']; // spam and trash are never imported
+// spam and trash are never imported; 'inbox2' is a second incoming folder, shown as part of the inbox
+const ROLES = ['inbox', 'sent', 'archive', 'inbox2'];
+const INCOMING = ['inbox', 'inbox2'];
 
 async function withClient(box, fn) {
   const client = new ImapFlow({ ...box.imap, logger: false, socketTimeout: 60000, connectionTimeout: 20000 });
@@ -25,13 +27,14 @@ async function withClient(box, fn) {
   }
 }
 
-async function folderPaths(client) {
+async function folderPaths(client, box) {
   const list = await client.list();
   const find = (use, names) =>
     list.find(f => f.specialUse === use)?.path ||
     list.find(f => names.includes(f.path.toLowerCase().replace(/^inbox[./]/, '')))?.path;
   return {
     inbox: 'INBOX',
+    inbox2: list.find(f => f.path === box.extraInbox)?.path,
     sent: find('\\Sent', ['sent', 'sent items', 'sent messages']),
     archive: find('\\Archive', ['archive', 'archives']),
   };
@@ -126,7 +129,7 @@ function saveMessage(storeId, role, uid, flags, parsed, { historical }) {
   const existing = db.prepare('SELECT id, folder FROM inbox_messages WHERE store_id = ? AND message_id = ?').get(storeId, parsed.message_id);
   if (existing) {
     // a copy in Sent of something also in the Inbox must not move it out of the Inbox
-    if (!(existing.folder === 'inbox' && role === 'sent')) {
+    if (!(INCOMING.includes(existing.folder) && role === 'sent')) {
       db.prepare('UPDATE inbox_messages SET folder = ?, uid = ?, seen = ?, flagged = ?, answered = ? WHERE id = ?')
         .run(role, uid, state.seen, state.flagged, state.answered, existing.id);
     }
@@ -135,7 +138,7 @@ function saveMessage(storeId, role, uid, flags, parsed, { historical }) {
   const own = config.mailbox(storeId).address.toLowerCase();
   const direction = role === 'sent' || (parsed.from_email === own && !parsed.reply_to) ? 'out' : 'in';
   const m = { ...parsed, direction };
-  const notify = !historical && role === 'inbox' && direction === 'in' ? 'pending' : 'none';
+  const notify = !historical && INCOMING.includes(role) && direction === 'in' ? 'pending' : 'none';
   const row = { ...m, ...state, store_id: storeId, folder: role, uid, notify_state: notify, thread_id: threadFor(storeId, m) };
   const cols = Object.keys(row);
   const id = db.prepare(`INSERT INTO inbox_messages (${cols.join(',')}) VALUES (${cols.map(c => '@' + c).join(',')})`)
@@ -183,7 +186,8 @@ async function syncFolder(client, box, role, path, historical) {
       wanted = wanted.filter(uid => recent.has(uid));
     }
     // a changed UIDVALIDITY re-reads old mail, which must not notify again
-    const quiet = historical || (!!saved && !known);
+    // (also the first read of a folder added later)
+    const quiet = historical || !known;
     let added = 0;
     for (const uid of wanted.sort((a, b) => a - b)) {
       const msg = await client.fetchOne(String(uid), { source: { maxLength: MAX_SOURCE_BYTES }, flags: true }, { uid: true });
@@ -219,7 +223,7 @@ function syncMailbox(storeId, { manual = false } = {}) {
     if (!manual && s.retry_after && s.retry_after > new Date().toISOString()) return { skipped: 'backoff' };
     try {
       const added = await withClient(box, async client => {
-        const paths = await folderPaths(client);
+        const paths = await folderPaths(client, box);
         let n = 0;
         for (const role of ROLES) {
           if (paths[role]) n += await syncFolder(client, box, role, paths[role], !s.backfilled_at);
@@ -282,10 +286,10 @@ async function setFlag(messages, column, value) {
 
 /** Move between Inbox and Archive on the server. */
 async function move(messages, target) {
-  const eligible = messages.filter(m => m.folder === (target === 'archive' ? 'inbox' : 'archive'));
+  const eligible = messages.filter(m => (target === 'archive' ? INCOMING.includes(m.folder) : m.folder === 'archive'));
   await onServer(eligible, async (client, list) => {
     const storeId = list[0].store_id;
-    let path = (await folderPaths(client))[target];
+    let path = (await folderPaths(client, config.mailbox(storeId)))[target];
     if (!path) path = (await client.mailboxCreate('Archive')).path;
     const res = await client.messageMove(list.map(m => m.uid).join(','), path, { uid: true });
     if (!res) throw new Error('Nepavyko perkelti laiško');
@@ -334,7 +338,7 @@ async function send(storeId, { to, cc, subject, text, attachments = [], replyTo 
   let warning = null;
   try {
     await withClient(box, async client => {
-      let path = (await folderPaths(client)).sent;
+      let path = (await folderPaths(client, box)).sent;
       if (!path) path = (await client.mailboxCreate('Sent')).path;
       await client.append(path, raw, ['\\Seen']);
     });

@@ -19,7 +19,7 @@ const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 const threadMessages = id => db.prepare('SELECT * FROM inbox_messages WHERE thread_id = ? ORDER BY date').all(Number(id));
 
 router.get('/mailboxes', (req, res) => {
-  const unread = db.prepare("SELECT COUNT(*) c FROM inbox_messages WHERE store_id = ? AND folder = 'inbox' AND direction = 'in' AND seen = 0");
+  const unread = db.prepare("SELECT COUNT(*) c FROM inbox_messages WHERE store_id = ? AND folder IN ('inbox','inbox2') AND direction = 'in' AND seen = 0");
   res.json({
     mailboxes: config.all().map(b => {
       const s = inbox.settings(b.store.id);
@@ -62,9 +62,9 @@ router.get('/threads', (req, res) => {
   const where = ["folder != 'gone'"];
   const args = [];
   where.push({
-    inbox: "folder = 'inbox'", unread: "folder = 'inbox' AND seen = 0", starred: 'flagged = 1',
+    inbox: "folder IN ('inbox','inbox2')", unread: "folder IN ('inbox','inbox2') AND seen = 0", starred: 'flagged = 1',
     sent: "direction = 'out'", archive: "folder = 'archive'",
-  }[view] || "folder = 'inbox'");
+  }[view] || "folder IN ('inbox','inbox2')");
   if (store && store !== 'all') { where.push('store_id = ?'); args.push(store); }
   if (search) {
     // SQLite LIKE only folds ASCII, so also try the other common capitalisations (Å, Ž, É …)

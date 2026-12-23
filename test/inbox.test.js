@@ -4,13 +4,13 @@ const assert = require('node:assert');
 const MailComposer = require('nodemailer/lib/mail-composer');
 
 // Fake IMAP server: folders of { uid, flags, source }
-const folders = { INBOX: [], Sent: [], Archive: [], Junk: [] };
+const folders = { INBOX: [], Sent: [], Archive: [], Junk: [], 'INBOX.Extra': [] };
 let nextUid = 1;
 class FakeImap {
   on() {}
   async connect() {}
   async logout() {}
-  async list() { return [{ path: 'INBOX' }, { path: 'Sent', specialUse: '\\Sent' }, { path: 'Archive', specialUse: '\\Archive' }, { path: 'Junk', specialUse: '\\Junk' }]; }
+  async list() { return [{ path: 'INBOX' }, { path: 'Sent', specialUse: '\\Sent' }, { path: 'Archive', specialUse: '\\Archive' }, { path: 'Junk', specialUse: '\\Junk' }, { path: 'INBOX.Extra' }]; }
   async getMailboxLock(path) {
     this.box = folders[path];
     this.mailbox = { uidValidity: 1n, exists: this.box.length, uidNext: nextUid };
@@ -133,4 +133,18 @@ test('a failed Telegram send is retried a limited number of times', async () => 
   for (let i = 0; i < 10; i++) await notify.flush();
   telegram.call = ok;
   assert.equal(attempts, 5);
+});
+
+test('a second incoming folder is imported quietly at first, then notifies', async () => {
+  const before = sentToTelegram.length;
+  await deliver('INBOX.Extra', { from: 'vieux@client.fr', subject: 'Deja la', text: 'x' });
+  process.env.MOSSBLOOM_FR_MAIL_EXTRA_FOLDER = 'INBOX.Extra';
+  await sync();
+  assert.equal(count("folder = 'inbox2'"), 1);
+  assert.equal(sentToTelegram.length, before, 'old mail stays quiet');
+  await deliver('INBOX.Extra', { from: 'neuf@client.fr', subject: 'Nouveau', text: 'x' });
+  await sync();
+  assert.equal(sentToTelegram.length, before + 1);
+  await inbox.move(db.prepare("SELECT * FROM inbox_messages WHERE subject = 'Nouveau'").all(), 'archive');
+  assert.equal(folders['INBOX.Extra'].length, 1);
 });

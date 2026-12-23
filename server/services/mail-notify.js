@@ -49,7 +49,7 @@ async function flush() {
     `).all();
     const set = db.prepare('UPDATE inbox_messages SET notify_state = ?, notify_attempts = ? WHERE id = ?');
     for (const m of pending) {
-      const skip = !m.notify || (hideAutomated && m.automated) || m.folder !== 'inbox' || isWarmup(m);
+      const skip = !m.notify || (hideAutomated && m.automated) || !['inbox', 'inbox2'].includes(m.folder) || isWarmup(m);
       if (skip) { set.run('skipped', m.notify_attempts, m.id); continue; }
       // claimed before sending, so a restart in between cannot send it twice
       set.run('sending', m.notify_attempts, m.id);
