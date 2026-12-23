@@ -115,7 +115,7 @@ router.get('/', requireAuth, (req, res) => {
       const subtotal = parseFloat(item.subtotal || 0);
       sales[p.sku].units   += item.quantity || 1;
       // DK line item subtotals are in DKK — convert to EUR
-      sales[p.sku].revenue += row.store_id === 'mossbloom_dk' ? subtotal / 7.46 : subtotal;
+      sales[p.sku].revenue += row.store_id === 'mossbloom_dk' ? subtotal / require('../services/fx').currentRate() : subtotal;
     }
   }
 

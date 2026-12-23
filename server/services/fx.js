@@ -31,4 +31,7 @@ function toEur(amount, currency, rate) {
   return amount;
 }
 
-module.exports = { getDkkPerEur, toEur, FALLBACK };
+/** Last fetched rate, for code that cannot await */
+const currentRate = () => cache.rate;
+
+module.exports = { getDkkPerEur, currentRate, toEur, FALLBACK };

@@ -2,16 +2,12 @@
 
 const db = require('../database');
 
-const STORE_COUNTRY = {
-  bloom_lt:     'LT',
-  mossbloom_dk: 'DK',
-  mossbloom_de: 'DE',
-};
+const STORE_COUNTRY = Object.fromEntries(require('../../public/js/stores').map(s => [s.id, s.label]));
 
 // Resolve country code — prefer billing, fallback to store_id
 function getCountryCode(billingCountry, storeId) {
   const bc = (billingCountry || '').trim().toUpperCase();
-  if (['LT','DK','DE'].includes(bc)) return bc;
+  if (Object.values(STORE_COUNTRY).includes(bc)) return bc;
   return STORE_COUNTRY[storeId] || '';
 }
 

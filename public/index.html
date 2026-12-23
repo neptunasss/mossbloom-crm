@@ -171,6 +171,12 @@
             <button class="tab-btn" data-store="mossbloom_de">
               <span class="tab-dot" style="background:#da3633"></span>mossbloom.de
             </button>
+            <button class="tab-btn" data-store="mossbloom_nl">
+              <span class="tab-dot" style="background:#d97706"></span>mossbloom.nl
+            </button>
+            <button class="tab-btn" data-store="mossbloom_fr">
+              <span class="tab-dot" style="background:#db2777"></span>mossbloom.fr
+            </button>
             <button class="tab-btn" data-store="b2b">
               <span class="tab-dot" style="background:#7c3aed"></span>B2B
             </button>
@@ -478,6 +484,8 @@
               <option value="bloom_lt">bloom.lt</option>
               <option value="mossbloom_dk">mossbloom.dk</option>
               <option value="mossbloom_de">mossbloom.de</option>
+              <option value="mossbloom_nl">mossbloom.nl</option>
+              <option value="mossbloom_fr">mossbloom.fr</option>
               <option value="b2b">B2B</option>
             </select>
           </div>
@@ -1053,6 +1061,8 @@
               <option value="bloom_lt">bloom.lt (LT)</option>
               <option value="mossbloom_dk">mossbloom.dk (DK)</option>
               <option value="mossbloom_de">mossbloom.de (DE)</option>
+              <option value="mossbloom_nl">mossbloom.nl (NL)</option>
+              <option value="mossbloom_fr">mossbloom.fr (FR)</option>
               <option value="custom">Other / External</option>
             </select>
           </div>
@@ -1202,6 +1212,17 @@
     </div>
     <div class="modal-body">
       <form id="expense-form" onsubmit="return false">
+        <div class="form-group">
+          <label>Parduotuvė (išlaidoms)</label>
+          <select name="store_id">
+            <option value="">Bendros išlaidos</option>
+            <option value="bloom_lt">bloom.lt</option>
+            <option value="mossbloom_dk">mossbloom.dk</option>
+            <option value="mossbloom_de">mossbloom.de</option>
+            <option value="mossbloom_nl">mossbloom.nl</option>
+            <option value="mossbloom_fr">mossbloom.fr</option>
+          </select>
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label>Tipas</label>
@@ -1571,6 +1592,7 @@
 
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="/js/stores.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/deals.js"></script>
 <script src="/js/accounting.js"></script>

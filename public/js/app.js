@@ -1,10 +1,8 @@
 'use strict';
 
 const STORES = {
-  bloom_lt:     { color: '#2ea043', name: 'bloom.lt',     label: 'LT' },
-  mossbloom_dk: { color: '#1f6feb', name: 'mossbloom.dk', label: 'DK' },
-  mossbloom_de: { color: '#da3633', name: 'mossbloom.de', label: 'DE' },
-  b2b:          { color: '#7c3aed', name: 'B2B',          label: 'B2B' },
+  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { color: s.color, name: s.name, label: s.label }])),
+  b2b: { color: '#7c3aed', name: 'B2B', label: 'B2B' },
 };
 
 const STATUS_STYLE = {
@@ -158,7 +156,7 @@ function renderOrders(orders) {
       ${SOURCE_OPTS.map(s => `<option value="${s}"${s === curSrc ? ' selected' : ''}>${s || '—'}</option>`).join('')}
     </select>`;
 
-    const storeClass = { bloom_lt: 'lt', mossbloom_dk: 'dk', mossbloom_de: 'de', b2b: 'b2b' }[o.store_id] || 'default';
+    const storeClass = STORES[o.store_id]?.label.toLowerCase() || 'default';
 
     return `<tr class="${isB2b ? 'b2b-row' : ''}">
       <td>
@@ -402,7 +400,7 @@ function renderCustomerPanel(data) {
     .map(([cur, amt]) => fmtTotal(amt, cur))
     .join(' + ') || '—';
 
-  const storeClassMap = { bloom_lt: 'lt', mossbloom_dk: 'dk', mossbloom_de: 'de', b2b: 'b2b' };
+  const storeClassMap = Object.fromEntries(Object.entries(STORES).map(([id, s]) => [id, s.label.toLowerCase()]));
   const storeLabels = (data.stores || []).map(sid => {
     const s = STORES[sid];
     const cls = storeClassMap[sid] || 'default';

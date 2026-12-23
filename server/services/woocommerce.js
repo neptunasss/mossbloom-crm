@@ -1,34 +1,14 @@
 const axios = require('axios');
 
-const stores = [
-  {
-    id: 'bloom_lt',
-    name: 'bloom.lt',
-    label: 'LT',
-    color: '#2ea043',
-    url: process.env.BLOOM_LT_URL,
-    key: process.env.BLOOM_LT_KEY,
-    secret: process.env.BLOOM_LT_SECRET,
-  },
-  {
-    id: 'mossbloom_dk',
-    name: 'mossbloom.dk',
-    label: 'DK',
-    color: '#1f6feb',
-    url: process.env.MOSSBLOOM_DK_URL,
-    key: process.env.MOSSBLOOM_DK_KEY,
-    secret: process.env.MOSSBLOOM_DK_SECRET,
-  },
-  {
-    id: 'mossbloom_de',
-    name: 'mossbloom.de',
-    label: 'DE',
-    color: '#da3633',
-    url: process.env.MOSSBLOOM_DE_URL,
-    key: process.env.MOSSBLOOM_DE_KEY,
-    secret: process.env.MOSSBLOOM_DE_SECRET,
-  },
-];
+const STORE_LIST = require('../../public/js/stores');
+
+// Credentials come only from the environment: <PREFIX>_URL / _KEY / _SECRET
+const stores = STORE_LIST.map(s => ({
+  ...s,
+  get url()    { return process.env[`${s.env}_URL`]; },
+  get key()    { return process.env[`${s.env}_KEY`]; },
+  get secret() { return process.env[`${s.env}_SECRET`]; },
+}));
 
 function normalizeUrl(raw) {
   const stripped = raw.trim().replace(/\/$/, '');
@@ -43,8 +23,9 @@ async function fetchOrders(store, page = 1, perPage = 100) {
     const res = await axios.get(apiUrl, {
       auth: { username: store.key, password: store.secret },
       params: { per_page: perPage, page, orderby: 'date', order: 'desc' },
-      timeout: 20000,
+      timeout: 30000,
     });
+    if (!Array.isArray(res.data)) throw new Error(`${store.id}: the API did not return an order list`);
     console.log(`[WC] ${store.id} page ${page}: got ${res.data.length} orders`);
     return res.data;
   } catch (err) {
@@ -60,8 +41,17 @@ async function fetchAllStoreOrders(store) {
   const orders = [];
   let page = 1;
 
-  while (page <= 10) {
-    const batch = await fetchOrders(store, page);
+  // full history; the cap only guards against an API that never returns a short page
+  while (page <= 500) {
+    let batch;
+    for (let attempt = 1; ; attempt++) {
+      try { batch = await fetchOrders(store, page); break; }
+      catch (err) {
+        const status = err.response?.status;
+        if (attempt >= 3 || (status && status < 500 && status !== 429)) throw err;
+        await new Promise(r => setTimeout(r, attempt * 3000));
+      }
+    }
     orders.push(...batch);
     if (batch.length < 100) break;
     page++;

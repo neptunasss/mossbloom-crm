@@ -558,6 +558,8 @@ svg.lucide { display: block; }
 .store-badge-dk { background: var(--blue-pastel);  color: #0058d0; }
 .store-badge-de { background: var(--red-pastel);   color: #cc2f26; }
 .store-badge-b2b { background: var(--purple-pastel); color: #8a2be2; }
+.store-badge-nl { background: rgba(217,119,6,0.12);  color: #a85a04; }
+.store-badge-fr { background: rgba(219,39,119,0.10); color: #b61d62; }
 .store-badge-default { background: rgba(0,0,0,0.06); color: #3a3a3c; }
 
 .status-badge {

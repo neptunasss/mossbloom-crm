@@ -29,9 +29,7 @@ const PAYMENT_LABELS = {
 };
 
 const STORE_LABELS = {
-  bloom_lt:     { label: 'LT', color: '#2ea043' },
-  mossbloom_dk: { label: 'DK', color: '#1f6feb' },
-  mossbloom_de: { label: 'DE', color: '#da3633' },
+  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { label: s.label, color: s.color }])),
   custom:       { label: '—',  color: '#888' },
 };
 

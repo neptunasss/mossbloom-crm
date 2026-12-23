@@ -152,7 +152,7 @@ function openClientPanel(id) {
       <div class="cli-orders-label">Paskutiniai užsakymai</div>
       ${orders.length ? `<div class="cli-orders-list">
         ${orders.map(o => {
-          const STORES = { bloom_lt:'LT', mossbloom_dk:'DK', mossbloom_de:'DE', b2b:'B2B' };
+          const STORES = { ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, s.label])), b2b:'B2B' };
           const storeLabel = STORES[o.store_id] || o.store_id;
           const date = new Date(o.date_created).toLocaleDateString('lt-LT');
           return `<div class="cli-order-row">

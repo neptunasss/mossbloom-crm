@@ -9,9 +9,7 @@ const PROD_STAGES = [
 ];
 
 const STORE_BADGE = {
-  bloom_lt:     { label: 'LT' },
-  mossbloom_dk: { label: 'DK' },
-  mossbloom_de: { label: 'DE' },
+  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { label: s.label }])),
   b2b:          { label: 'B2B' },
 };
 

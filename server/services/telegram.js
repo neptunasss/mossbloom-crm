@@ -1,7 +1,8 @@
 const axios = require('axios');
 
-const STORE_EMOJI = { bloom_lt: '🟢', mossbloom_dk: '🔵', mossbloom_de: '🔴' };
-const STORE_NAME  = { bloom_lt: 'bloom.lt', mossbloom_dk: 'mossbloom.dk', mossbloom_de: 'mossbloom.de' };
+const STORES = require('../../public/js/stores');
+const STORE_EMOJI = Object.fromEntries(STORES.map(s => [s.id, s.emoji]));
+const STORE_NAME  = Object.fromEntries(STORES.map(s => [s.id, s.name]));
 
 const LT_MONTHS = [
   'sausio','vasario','kovo','balandžio','gegužės',
