@@ -105,7 +105,7 @@ app.listen(PORT, () => {
     ['PUBLIC_URL',          process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN && `(from RAILWAY_PUBLIC_DOMAIN) https://${process.env.RAILWAY_PUBLIC_DOMAIN}`)],
   ];
   for (const [name, val] of envCheck) {
-    const display = name.endsWith('_SECRET') || name.endsWith('_KEY') || name === 'SESSION_SECRET' || name === 'ADMIN_PASSWORD'
+    const display = name.endsWith('_SECRET') || name.endsWith('_KEY') || name.endsWith('_TOKEN') || name === 'SESSION_SECRET' || name === 'ADMIN_PASSWORD'
       ? (val ? `SET (${val.length} chars)` : 'MISSING ⚠️')
       : (val || 'MISSING ⚠️');
     console.log(`  ${name.padEnd(22)} = ${display}`);
