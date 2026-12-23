@@ -149,6 +149,8 @@ function renderPipeline(deals) {
           <button class="btn-row-action" onclick="openFileModal(null,null,${d.id})" title="Files">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
           </button>
+          <button class="btn-row-action" title="Sukurti užduotį" data-title="${esc(d.customer_name)}" data-email="${esc(d.customer_email || '')}"
+            onclick="openTaskModal({ title: 'Susisiekti: ' + this.dataset.title, deal_id: ${d.id}, customer_email: this.dataset.email, store_id: 'b2b' })">+U</button>
           <button class="btn-row-action btn-row-delete" onclick="deleteDeal(${d.id},'${esc(d.customer_name)}')" title="Delete">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
           </button>

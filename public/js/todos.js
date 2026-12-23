@@ -8,7 +8,16 @@ let _editTodoId = null;
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
+const todayLocal = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86400000).toLocaleDateString('sv-SE');
+
+function todoStoreOptions(emptyLabel) {
+  return `<option value="">${emptyLabel}</option>` +
+    window.STORE_LIST.map(s => `<option value="${s.id}">${s.name}</option>`).join('') + '<option value="b2b">B2B</option>';
+}
+
 function initTodos() {
+  const filter = document.getElementById('todo-store-filter');
+  if (!filter.options.length) filter.innerHTML = todoStoreOptions('Visos parduotuvės');
   setupTodoQuickAdd();
   loadTodos();
 }
@@ -51,6 +60,8 @@ async function loadTodos() {
     if (todoFilter.priority !== 'all') p.set('priority', todoFilter.priority);
     const sort = document.getElementById('todo-sort')?.value || 'created';
     p.set('sort', sort);
+    const store = document.getElementById('todo-store-filter')?.value;
+    if (store) p.set('store_id', store);
 
     const { todos, stats } = await api(`/api/todos?${p}`);
     todosData = todos || [];
@@ -88,9 +99,8 @@ function renderTodoList() {
   }
   emptyEl.hidden = true;
 
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  const weekEnd = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const today = todayLocal();
+  const weekEnd = todayLocal(7);
 
   // Group active tasks
   const groups = [
@@ -140,6 +150,8 @@ function renderTodoRow(t, today) {
         ${priBadge}
         ${dueHtml}
         ${catTag}
+        ${t.store_id ? `<span class="todo-category-tag">${esc(window.STORE_LIST.find(s => s.id === t.store_id)?.name || 'B2B')}</span>` : ''}
+        ${t.order_ref ? `<span class="todo-category-tag">${esc(t.order_ref)}</span>` : ''}
       </div>
     </div>
     <div class="todo-row-actions">
@@ -229,26 +241,47 @@ async function toggleTodo(id, isDone) {
 
 // ── Edit modal ────────────────────────────────────────────────────────────────
 
-function openTodoEdit(id) {
-  const t = todosData.find(x => x.id === id);
-  if (!t) return;
-  _editTodoId = id;
-
-  document.getElementById('todo-edit-title').value = t.title;
+function fillTodoModal(t) {
+  document.getElementById('todo-edit-title').value = t.title || '';
   document.getElementById('todo-edit-desc').value = t.description || '';
   document.getElementById('todo-edit-priority').value = t.priority || 'medium';
   document.getElementById('todo-edit-due').value = t.due_date || '';
   document.getElementById('todo-edit-category').value = t.category || '';
+  const store = document.getElementById('todo-edit-store');
+  store.innerHTML = todoStoreOptions('—');
+  store.value = t.store_id || '';
+  document.getElementById('todo-edit-order').value = t.order_ref || '';
+  document.getElementById('todo-edit-email').value = t.customer_email || '';
+  document.getElementById('todo-edit-remind').checked = !!t.remind;
+  document.getElementById('todo-edit-link').innerHTML = t.thread_id && _editTodoId
+    ? `<a href="/?mail=${Number(t.thread_id)}">Atidaryti susijusį laišką</a>` : '';
+  document.getElementById('todo-edit-title-label').textContent = _editTodoId ? 'Redaguoti užduotį' : 'Nauja užduotis';
+  document.getElementById('todo-edit-delete-btn').hidden = !_editTodoId;
   document.getElementById('todo-edit-modal').hidden = false;
+}
+
+function openTodoEdit(id) {
+  const t = todosData.find(x => x.id === id);
+  if (!t) return;
+  _editTodoId = id;
+  fillTodoModal(t);
+}
+
+// Used by the inbox, orders and deals to create a task with its links filled in
+let _todoLinks = {};
+function openTaskModal(prefill = {}) {
+  _editTodoId = null;
+  _todoLinks = { thread_id: prefill.thread_id || null, deal_id: prefill.deal_id || null };
+  fillTodoModal(prefill);
 }
 
 function closeTodoEditModal() {
   document.getElementById('todo-edit-modal').hidden = true;
   _editTodoId = null;
+  _todoLinks = {};
 }
 
 async function saveTodoEdit() {
-  if (!_editTodoId) return;
   const title = document.getElementById('todo-edit-title').value.trim();
   if (!title) { toast('Pavadinimas būtinas', 'error'); return; }
 
@@ -256,15 +289,20 @@ async function saveTodoEdit() {
     title,
     description: document.getElementById('todo-edit-desc').value.trim(),
     priority: document.getElementById('todo-edit-priority').value,
-    due_date: document.getElementById('todo-edit-due').value || null,
-    category: document.getElementById('todo-edit-category').value.trim() || null,
+    due_date: document.getElementById('todo-edit-due').value || '',
+    category: document.getElementById('todo-edit-category').value.trim(),
+    store_id: document.getElementById('todo-edit-store').value,
+    order_ref: document.getElementById('todo-edit-order').value.trim(),
+    customer_email: document.getElementById('todo-edit-email').value.trim(),
+    remind: document.getElementById('todo-edit-remind').checked,
   };
 
   try {
-    await api(`/api/todos/${_editTodoId}`, { method: 'PATCH', body: JSON.stringify(data) });
-    toast('Užduotis atnaujinta');
+    if (_editTodoId) await api(`/api/todos/${_editTodoId}`, { method: 'PATCH', body: JSON.stringify(data) });
+    else await api('/api/todos', { method: 'POST', body: JSON.stringify({ ...data, ..._todoLinks }) });
+    toast('Užduotis išsaugota');
     closeTodoEditModal();
-    await loadTodos();
+    if (state.currentView === 'todos') await loadTodos();
   } catch (err) {
     toast('Klaida: ' + err.message, 'error');
   }
