@@ -1,7 +1,7 @@
 'use strict';
 
 // Application shell: preferences, sidebar, top-bar menus and the command palette.
-const mbPrefs = { period: 'this_year', from: '', to: '', store: '', hidden: [], order: [], collapsed: [], targets: {}, basis: 'gross', sidebar: 'full' };
+const mbPrefs = { period: 'this_year', from: '', to: '', store: '', hidden: [], order: [], collapsed: [], targets: {}, basis: 'gross', sidebar: 'full', tab: 'overview' };
 const $mb = id => document.getElementById(id);
 
 async function savePrefs(patch) {
