@@ -51,10 +51,22 @@ Done:
 Findings:
 - "Zero revenue / zero orders" is real data: the last paid Mossbloom sale is 2026-11-30. December sheet
   income is other businesses only. The dashboard now says so and defaults to "this year".
-- bloom.lt orders from 2026 record no country in WooCommerce, so the map shows them as unknown.
+- bloom.lt orders without a country and all B2B sales count as Lithuania (owner's rule).
 - No B2B records for 2025, so there is no seasonal forecast and year-on-year comparisons are incomplete.
 - Most inbound mail without a reply is not from customers; the dashboard counts only known contacts.
 
-Not rolled out yet (wait for design approval): every other page is still in the old light style and
-partly in English. Later: analytics, store pages, inbox, orders/production, B2B pipeline, tasks/calendar,
-light theme.
+## Redesign, pass 2 (2026-12-24) — not deployed
+
+Done:
+- Dashboard split into Apžvalga, Rinkos ir klientai, Tendencijos, Pelningumas. New analytics in
+  `server/services/dashboard-analytics.js` (history, rolling 30/90, heatmap, customers, data quality).
+- Profit and cash flow are flagged incomplete while expenses are unclassified; bulk assignment by sheet
+  TIPAS or by selected rows from the dashboard. A rule never overrides a manual choice.
+- Charts use straight lines; unfinished periods are marked.
+- Dark design on every page and the sign-in screen. Orders, deals and products labels translated.
+
+Checks: cash flow counts received money only (paid orders, sheet B2B payments, manual income).
+December 2026 has no B2B payment row in PAJAMOS 2026; the December work was paid in November.
+
+Left: Outreach pages and the sign-in text are still in English; phone layout not checked. Later:
+store pages, inbox, orders/production, B2B pipeline, tasks/calendar, light theme.

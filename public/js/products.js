@@ -209,7 +209,7 @@ async function syncProductNamesFromWC() {
   } catch (err) {
     toast('Klaida: ' + err.message, 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '↻ Sync names'; }
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Atnaujinti pavadinimus'; }
   }
 }
 

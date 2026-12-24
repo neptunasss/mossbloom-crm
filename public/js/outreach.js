@@ -17,21 +17,21 @@ const OR = {
 };
 
 const OR_STATUS = {
-  active:       ['#e8faf0', '#248a3d'],
-  warmup:       ['#fff5e6', '#b25f00'],
-  paused:       ['#fff0ef', '#cc2f26'],
-  draft:        ['rgba(0,0,0,0.06)', '#3a3a3c'],
-  completed:    ['#e8f2ff', '#0058d0'],
-  new:          ['rgba(0,0,0,0.06)', '#3a3a3c'],
-  pending:      ['#fffbe6', '#8a6d00'],
-  queued:       ['#e8f2ff', '#0058d0'],
-  contacted:    ['#e8f2ff', '#0058d0'],
-  replied:      ['#e8faf0', '#248a3d'],
-  bounced:      ['#fff0ef', '#cc2f26'],
-  unsubscribed: ['#f5eeff', '#8a2be2'],
-  invalid:      ['rgba(0,0,0,0.06)', '#86868b'],
-  skipped:      ['rgba(0,0,0,0.06)', '#86868b'],
-  failed:       ['#fff0ef', '#cc2f26'],
+  active:       ['rgba(180,240,106,.15)', '#b4f06a'],
+  warmup:       ['rgba(224,160,48,.18)', '#ffcf6e'],
+  paused:       ['rgba(242,118,111,.18)', '#ff9d97'],
+  draft:        ['rgba(163,182,171,.14)', '#b9cbc1'],
+  completed:    ['rgba(43,179,204,.18)', '#7fd8ea'],
+  new:          ['rgba(163,182,171,.14)', '#b9cbc1'],
+  pending:      ['rgba(224,160,48,.18)', '#ffcf6e'],
+  queued:       ['rgba(43,179,204,.18)', '#7fd8ea'],
+  contacted:    ['rgba(43,179,204,.18)', '#7fd8ea'],
+  replied:      ['rgba(180,240,106,.15)', '#b4f06a'],
+  bounced:      ['rgba(242,118,111,.18)', '#ff9d97'],
+  unsubscribed: ['rgba(154,129,240,.2)', '#c3b3ff'],
+  invalid:      ['rgba(163,182,171,.14)', '#b9cbc1'],
+  skipped:      ['rgba(163,182,171,.14)', '#b9cbc1'],
+  failed:       ['rgba(242,118,111,.18)', '#ff9d97'],
 };
 
 const SENTIMENT = {
@@ -50,7 +50,7 @@ const LEAD_FIELDS = [
 // ── Shared bits ───────────────────────────────────────────────────────────────
 
 function orBadge(status) {
-  const [bg, fg] = OR_STATUS[status] || ['rgba(0,0,0,0.06)', '#3a3a3c'];
+  const [bg, fg] = OR_STATUS[status] || ['rgba(163,182,171,.14)', '#b9cbc1'];
   return `<span class="status-badge" style="background:${bg};color:${fg}">${esc(status || '—')}</span>`;
 }
 

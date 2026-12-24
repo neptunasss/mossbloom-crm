@@ -188,7 +188,7 @@
 
         <div class="filters-bar">
           <div class="store-tabs">
-            <button class="tab-btn active" data-store="all">All Stores</button>
+            <button class="tab-btn active" data-store="all">Visos parduotuvės</button>
             <button class="tab-btn" data-store="bloom_lt">
               <span class="tab-dot" style="background:#2ea043"></span>bloom.lt
             </button>
@@ -210,20 +210,20 @@
           </div>
           <div class="filter-controls">
             <select id="status-filter" class="filter-select">
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="on-hold">On Hold</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-              <option value="refunded">Refunded</option>
-              <option value="failed">Failed</option>
+              <option value="all">Visos būsenos</option>
+              <option value="pending">Laukia</option>
+              <option value="processing">Vykdomas</option>
+              <option value="on-hold">Sulaikytas</option>
+              <option value="completed">Įvykdytas</option>
+              <option value="cancelled">Atšauktas</option>
+              <option value="refunded">Grąžintas</option>
+              <option value="failed">Nepavykęs</option>
             </select>
             <div class="search-wrap">
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="search" id="search-input" class="search-input" placeholder="Search name, email or order #">
+              <input type="search" id="search-input" class="search-input" placeholder="Vardas, el. paštas ar užsakymo nr.">
             </div>
           </div>
         </div>
@@ -234,15 +234,15 @@
           <table class="orders-table">
             <thead>
               <tr>
-                <th>Store</th>
-                <th>Order</th>
-                <th>Customer</th>
-                <th class="col-email">Email</th>
-                <th class="col-date">Date</th>
-                <th>Status</th>
-                <th>Production</th>
+                <th>Parduotuvė</th>
+                <th>Užsakymas</th>
+                <th>Klientas</th>
+                <th class="col-email">El. paštas</th>
+                <th class="col-date">Data</th>
+                <th>Būsena</th>
+                <th>Gamyba</th>
                 <th class="col-source">Šaltinis</th>
-                <th class="text-right">Total</th>
+                <th class="text-right">Suma</th>
                 <th></th>
               </tr>
             </thead>
@@ -275,7 +275,7 @@
             </button>
             <button class="view-toggle-btn" id="deals-view-table" onclick="setDealsView('table')">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-              Table
+              Lentelė
             </button>
           </div>
           <div class="filter-controls">
@@ -283,7 +283,7 @@
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
                 <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="search" id="deals-search-input" class="search-input" placeholder="Search customer or description">
+              <input type="search" id="deals-search-input" class="search-input" placeholder="Klientas ar aprašymas">
             </div>
           </div>
         </div>
@@ -299,7 +299,7 @@
 
             <div class="pipeline-col" data-status="lead">
               <div class="pipeline-col-header" style="border-top:3px solid #6b7280">
-                <span>Lead</span>
+                <span>Užklausa</span>
                 <span class="pipeline-count" id="col-lead-count">0</span>
               </div>
               <div class="pipeline-cards" id="col-lead"></div>
@@ -307,7 +307,7 @@
 
             <div class="pipeline-col" data-status="quoted">
               <div class="pipeline-col-header" style="border-top:3px solid #2563eb">
-                <span>Quoted</span>
+                <span>Pateikta kaina</span>
                 <span class="pipeline-count" id="col-quoted-count">0</span>
               </div>
               <div class="pipeline-cards" id="col-quoted"></div>
@@ -315,7 +315,7 @@
 
             <div class="pipeline-col" data-status="negotiating">
               <div class="pipeline-col-header" style="border-top:3px solid #d97706">
-                <span>Negotiating</span>
+                <span>Derybos</span>
                 <span class="pipeline-count" id="col-negotiating-count">0</span>
               </div>
               <div class="pipeline-cards" id="col-negotiating"></div>
@@ -323,7 +323,7 @@
 
             <div class="pipeline-col" data-status="won">
               <div class="pipeline-col-header" style="border-top:3px solid #16a34a">
-                <span>Won ✓</span>
+                <span>Laimėta ✓</span>
                 <span class="pipeline-count" id="col-won-count">0</span>
               </div>
               <div class="pipeline-cards" id="col-won"></div>
@@ -331,7 +331,7 @@
 
             <div class="pipeline-col" data-status="lost">
               <div class="pipeline-col-header" style="border-top:3px solid #dc2626">
-                <span>Lost</span>
+                <span>Prarasta</span>
                 <span class="pipeline-count" id="col-lost-count">0</span>
               </div>
               <div class="pipeline-cards" id="col-lost"></div>
@@ -345,13 +345,13 @@
           <table class="orders-table">
             <thead>
               <tr>
-                <th>Customer</th>
-                <th>Description</th>
+                <th>Klientas</th>
+                <th>Aprašymas</th>
                 <th class="col-date">Market</th>
-                <th class="col-date">Date</th>
-                <th>Payment</th>
-                <th>Status</th>
-                <th class="text-right">Amount</th>
+                <th class="col-date">Data</th>
+                <th>Apmokėjimas</th>
+                <th>Būsena</th>
+                <th class="text-right">Suma</th>
                 <th></th>
               </tr>
             </thead>
@@ -671,29 +671,29 @@
           <div class="prod-stat-card"><div class="prod-stat-label">Best Margin</div><div class="prod-stat-value">—</div></div>
           <div class="prod-stat-card"><div class="prod-stat-label">Worst Margin</div><div class="prod-stat-value">—</div></div>
           <div class="prod-stat-card"><div class="prod-stat-label">Avg Margin</div><div class="prod-stat-value">—</div></div>
-          <div class="prod-stat-card"><div class="prod-stat-label">Most Sold</div><div class="prod-stat-value">—</div></div>
+          <div class="prod-stat-card"><div class="prod-stat-label">Daugiausiai parduota</div><div class="prod-stat-value">—</div></div>
         </div>
 
         <!-- Filter bar -->
         <div class="products-filter-bar">
           <div class="toggle-group">
-            <button class="toggle-btn active prod-filter-store" data-store="all" onclick="setProductStore('all')">All</button>
+            <button class="toggle-btn active prod-filter-store" data-store="all" onclick="setProductStore('all')">Visi</button>
             <button class="toggle-btn prod-filter-store" data-store="LT" onclick="setProductStore('LT')">LT</button>
             <button class="toggle-btn prod-filter-store" data-store="DK" onclick="setProductStore('DK')">DK</button>
           </div>
           <div class="toggle-group">
-            <button class="toggle-btn active prod-filter-type" data-type="all" onclick="setProductType('all')">All types</button>
+            <button class="toggle-btn active prod-filter-type" data-type="all" onclick="setProductType('all')">Visi tipai</button>
             <button class="toggle-btn prod-filter-type" data-type="ball" onclick="setProductType('ball')">Ball moss</button>
             <button class="toggle-btn prod-filter-type" data-type="mix" onclick="setProductType('mix')">Mix</button>
           </div>
           <select class="products-sort-select" onchange="setProductSort(this.value)">
-            <option value="margin_pct">Sort: Margin %</option>
-            <option value="gross_profit">Sort: Profit €</option>
-            <option value="sell_price_eur">Sort: Price</option>
-            <option value="name">Sort: Name</option>
-            <option value="units_sold">Sort: Most Sold</option>
+            <option value="margin_pct">Rikiuoti: marža %</option>
+            <option value="gross_profit">Rikiuoti: pelnas €</option>
+            <option value="sell_price_eur">Rikiuoti: kaina</option>
+            <option value="name">Rikiuoti: pavadinimas</option>
+            <option value="units_sold">Rikiuoti: parduota</option>
           </select>
-          <button class="btn-secondary" id="sync-names-btn" onclick="syncProductNamesFromWC()" title="Atnaujinti pavadinimus iš WooCommerce">↻ Sync names</button>
+          <button class="btn-secondary" id="sync-names-btn" onclick="syncProductNamesFromWC()" title="Atnaujinti pavadinimus iš WooCommerce">↻ Atnaujinti pavadinimus</button>
         </div>
 
         <!-- Table -->
@@ -701,15 +701,15 @@
           <table class="products-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Store</th>
-                <th>Moss Type</th>
-                <th class="text-right">Cost</th>
-                <th class="text-right">Price</th>
-                <th class="text-right">Profit</th>
-                <th>Margin</th>
-                <th class="text-right">Sold*</th>
-                <th class="text-right">Revenue*</th>
+                <th>Produktas</th>
+                <th>Parduotuvė</th>
+                <th>Samanų tipas</th>
+                <th class="text-right">Savikaina</th>
+                <th class="text-right">Kaina</th>
+                <th class="text-right">Pelnas</th>
+                <th>Marža</th>
+                <th class="text-right">Parduota*</th>
+                <th class="text-right">Pajamos*</th>
               </tr>
             </thead>
             <tbody id="products-tbody">
@@ -717,7 +717,7 @@
             </tbody>
           </table>
         </div>
-        <p style="font-size:11px;color:var(--text-muted);margin-top:8px">* Approximate — matched from WooCommerce order line items (last 365 days)</p>
+        <p style="font-size:11px;color:var(--text-muted);margin-top:8px">* Apytiksliai — pagal WooCommerce užsakymų eilutes (paskutinės 365 d.)</p>
 
       </div>
     </div>
@@ -1293,11 +1293,11 @@
           <div class="form-group">
             <label>Status</label>
             <select name="status">
-              <option value="lead">Lead</option>
-              <option value="quoted">Quoted</option>
-              <option value="negotiating">Negotiating</option>
-              <option value="won">Won</option>
-              <option value="lost">Lost</option>
+              <option value="lead">Užklausa</option>
+              <option value="quoted">Pateikta kaina</option>
+              <option value="negotiating">Derybos</option>
+              <option value="won">Laimėta</option>
+              <option value="lost">Prarasta</option>
             </select>
           </div>
         </div>
@@ -1625,12 +1625,12 @@
     <div class="form-group" id="eo-status-row">
       <label>Statusas</label>
       <select id="eo-status" class="filter-select" style="width:100%">
-        <option value="pending">Pending</option>
-        <option value="processing">Processing</option>
-        <option value="on-hold">On Hold</option>
-        <option value="completed">Completed</option>
-        <option value="cancelled">Cancelled</option>
-        <option value="refunded">Refunded</option>
+        <option value="pending">Laukia</option>
+        <option value="processing">Vykdomas</option>
+        <option value="on-hold">Sulaikytas</option>
+        <option value="completed">Įvykdytas</option>
+        <option value="cancelled">Atšauktas</option>
+        <option value="refunded">Grąžintas</option>
       </select>
     </div>
     <div id="eo-b2b-fields" hidden>

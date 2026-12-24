@@ -25,9 +25,9 @@ async function loadInvoices() {
 }
 
 const INV_STATUS = {
-  draft: { label: 'Juodraštis', bg: '#f1f5f9', text: '#64748b' },
-  sent:  { label: 'Išsiųsta',   bg: '#dbeafe', text: '#1e40af' },
-  paid:  { label: 'Apmokėta',   bg: '#dcfce7', text: '#166534' },
+  draft: { label: 'Juodraštis', bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' },
+  sent:  { label: 'Išsiųsta',   bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
+  paid:  { label: 'Apmokėta',   bg: 'rgba(180,240,106,.15)', text: '#b4f06a' },
 };
 
 function renderInvoicesStats() {

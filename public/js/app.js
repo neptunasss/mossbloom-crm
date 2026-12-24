@@ -5,19 +5,22 @@ const STORES = {
   b2b: { color: '#7c3aed', name: 'B2B', label: 'B2B' },
 };
 
+const STATUS_LABEL = { pending: 'Laukia', processing: 'Vykdomas', 'on-hold': 'Sulaikytas', completed: 'Įvykdytas', cancelled: 'Atšauktas', refunded: 'Grąžintas', failed: 'Nepavykęs', paid: 'Apmokėtas' };
+const statusLabel = s => STATUS_LABEL[s] || s;
+
 const STATUS_STYLE = {
-  completed:  { bg: '#dcfce7', text: '#166534' },
-  processing: { bg: '#dbeafe', text: '#1e40af' },
-  pending:    { bg: '#fef9c3', text: '#854d0e' },
-  'on-hold':  { bg: '#ffedd5', text: '#9a3412' },
-  cancelled:  { bg: '#fee2e2', text: '#991b1b' },
-  refunded:   { bg: '#ede9fe', text: '#5b21b6' },
-  failed:     { bg: '#fee2e2', text: '#991b1b' },
+  completed:  { bg: 'rgba(180,240,106,.15)', text: '#b4f06a' },
+  processing: { bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
+  pending:    { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
+  'on-hold':  { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
+  cancelled:  { bg: 'rgba(242,118,111,.18)', text: '#ff9d97' },
+  refunded:   { bg: 'rgba(154,129,240,.2)', text: '#c3b3ff' },
+  failed:     { bg: 'rgba(242,118,111,.18)', text: '#ff9d97' },
 };
 
 const PROD_STATUS = {
-  started: { bg: '#fef3c7', text: '#92400e', icon: '▶' },
-  ready:   { bg: '#dcfce7', text: '#166534', icon: '✓' },
+  started: { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e', icon: '▶' },
+  ready:   { bg: 'rgba(180,240,106,.15)', text: '#b4f06a', icon: '✓' },
 };
 
 const state = {
@@ -79,6 +82,8 @@ function switchView(view) {
   document.getElementById('page-title').textContent = titles[view] || view;
   document.getElementById('page-subtitle').textContent = subtitles[view] || '';
   document.body.classList.toggle('acct-mode', view === 'accounting');
+  // the badge belongs to whichever view fills it next
+  document.getElementById('header-count').textContent = '';
   document.body.classList.toggle('home-mode', view === 'home');
   document.querySelectorAll('.mb-home-only').forEach(el => { el.hidden = view !== 'home' || (el.id === 'mb-range' && mbPrefs.period !== 'custom'); });
   document.getElementById('mb-drawer').hidden = true;
@@ -146,7 +151,7 @@ function renderOrders(orders) {
   tbody.innerHTML = orders.map(o => {
     const isB2b  = !!o.is_b2b;
     const store  = STORES[o.store_id] || { color: '#888', label: '?', name: o.store_id };
-    const status = STATUS_STYLE[o.status] || { bg: '#f1f5f9', text: '#475569' };
+    const status = STATUS_STYLE[o.status] || { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' };
     const prod   = PROD_STATUS[o.producer_status];
     const date   = fmtDate(o.date_created);
     const total  = fmtTotal(o.total, o.currency);
@@ -185,7 +190,7 @@ function renderOrders(orders) {
       <td class="col-customer">${customerCell}</td>
       <td class="col-email">${esc(o.customer_email || '')}</td>
       <td class="col-date">${date}</td>
-      <td><span class="status-badge" style="background:${status.bg};color:${status.text}">${esc(o.status)}</span></td>
+      <td><span class="status-badge" style="background:${status.bg};color:${status.text}">${esc(statusLabel(o.status))}</span></td>
       <td>${prodBadge}</td>
       <td class="col-source">${sourceSelect}</td>
       <td class="col-total text-right">${total}</td>
@@ -334,7 +339,7 @@ async function syncOrders() {
   try {
     const { results } = await api('/api/orders/sync', { method: 'POST' });
     const lines = results.map(r =>
-      r.status === 'success'  ? `${r.name}: ${r.count} orders` :
+      r.status === 'success'  ? `${r.name}: ${r.count} užs.` :
       r.status === 'skipped' ? `${r.name}: not configured` :
       `${r.name}: ${r.error}`
     );
@@ -432,24 +437,24 @@ function renderCustomerPanel(data) {
   const orderRows = (data.orders || []).map(o => {
     const store  = STORES[o.store_id] || { label: '?' };
     const cls    = storeClassMap[o.store_id] || 'default';
-    const status = STATUS_STYLE[o.status] || { bg: '#f1f5f9', text: '#475569' };
+    const status = STATUS_STYLE[o.status] || { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' };
     return `<div class="panel-order-row">
       <span class="store-badge store-badge-${cls}" style="margin-right:6px">${store.label}</span>
       <span class="panel-order-num">#${o.order_id}</span>
       <span class="panel-order-date">${fmtDate(o.date_created)}</span>
-      <span class="status-badge" style="background:${status.bg};color:${status.text};margin-left:auto">${esc(o.status)}</span>
+      <span class="status-badge" style="background:${status.bg};color:${status.text};margin-left:auto">${esc(statusLabel(o.status))}</span>
       <span class="panel-order-total">${fmtTotal(o.total, o.currency)}</span>
     </div>`;
   }).join('');
 
   const dealRows = (data.deals || []).map(d => {
-    const status = { pending:'#fef9c3|#854d0e', processing:'#dbeafe|#1e40af', completed:'#dcfce7|#166534', cancelled:'#fee2e2|#991b1b' }[d.status] || '#f1f5f9|#475569';
+    const status = { pending:'rgba(224,160,48,.18)|#ffcf6e', processing:'rgba(43,179,204,.18)|#7fd8ea', completed:'rgba(180,240,106,.15)|#b4f06a', cancelled:'rgba(242,118,111,.18)|#ff9d97' }[d.status] || 'rgba(163,182,171,.14)|#b9cbc1';
     const [bg, text] = status.split('|');
     return `<div class="panel-order-row">
       <span style="font-size:11px;color:var(--text-muted);margin-right:6px">DEAL</span>
       <span class="panel-order-num">${esc(d.description)}</span>
       <span class="panel-order-date">${d.deal_date ? fmtDate(d.deal_date) : '—'}</span>
-      <span class="status-badge" style="background:${bg};color:${text};margin-left:auto">${esc(d.status)}</span>
+      <span class="status-badge" style="background:${bg};color:${text};margin-left:auto">${esc(statusLabel(d.status))}</span>
       <span class="panel-order-total">${fmtTotal(d.amount, d.currency)}</span>
     </div>`;
   }).join('');

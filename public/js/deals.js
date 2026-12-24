@@ -5,19 +5,19 @@ let dealsCurrentView = 'pipeline';
 let dealsCurrentData = [];
 
 const PIPELINE_COLS = [
-  { id: 'lead',        label: 'Lead',        color: '#6b7280' },
-  { id: 'quoted',      label: 'Quoted',      color: '#2563eb' },
-  { id: 'negotiating', label: 'Negotiating', color: '#d97706' },
-  { id: 'won',         label: 'Won',         color: '#16a34a' },
-  { id: 'lost',        label: 'Lost',        color: '#dc2626' },
+  { id: 'lead',        label: 'Užklausa',        color: '#6b7280' },
+  { id: 'quoted',      label: 'Pateikta kaina',      color: '#2563eb' },
+  { id: 'negotiating', label: 'Derybos', color: '#d97706' },
+  { id: 'won',         label: 'Laimėta',         color: '#16a34a' },
+  { id: 'lost',        label: 'Prarasta',        color: '#dc2626' },
 ];
 
 const DEAL_STATUS_STYLE = {
-  lead:        { bg: '#f1f5f9', text: '#475569' },
-  quoted:      { bg: '#dbeafe', text: '#1e40af' },
-  negotiating: { bg: '#fef3c7', text: '#92400e' },
-  won:         { bg: '#dcfce7', text: '#166534' },
-  lost:        { bg: '#fee2e2', text: '#991b1b' },
+  lead:        { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' },
+  quoted:      { bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
+  negotiating: { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
+  won:         { bg: 'rgba(180,240,106,.15)', text: '#b4f06a' },
+  lost:        { bg: 'rgba(242,118,111,.18)', text: '#ff9d97' },
 };
 
 const PAYMENT_LABELS = {
@@ -99,17 +99,17 @@ function renderAccountingWidget(deals) {
   widget.innerHTML = `
     <div class="accounting-item">
       <div class="accounting-val">${fmt(totalsMonth)}</div>
-      <div class="accounting-lbl">Won this month (${MONTHS[now.getMonth()]})</div>
+      <div class="accounting-lbl">Laimėta šį mėnesį (${MONTHS[now.getMonth()]})</div>
     </div>
     <div class="accounting-sep"></div>
     <div class="accounting-item">
       <div class="accounting-val">${fmt(totalsYear)}</div>
-      <div class="accounting-lbl">Won this year (${thisYear})</div>
+      <div class="accounting-lbl">Laimėta šiais metais (${thisYear})</div>
     </div>
     <div class="accounting-sep"></div>
     <div class="accounting-item">
       <div class="accounting-val">${wonDeals.length}</div>
-      <div class="accounting-lbl">Total won deals</div>
+      <div class="accounting-lbl">Laimėtų sandorių</div>
     </div>
   `;
   widget.hidden = false;
@@ -127,7 +127,7 @@ function renderPipeline(deals) {
     if (!container) return;
 
     if (!colDeals.length) {
-      container.innerHTML = '<div class="pipeline-empty-col">Drop here</div>';
+      container.innerHTML = '<div class="pipeline-empty-col">Nutempkite čia</div>';
       return;
     }
 
@@ -227,7 +227,7 @@ function renderDealTable(deals) {
 
   tbody.innerHTML = deals.map(d => {
     const store  = STORE_LABELS[d.store_id] || STORE_LABELS.custom;
-    const status = DEAL_STATUS_STYLE[d.status] || { bg: '#f1f5f9', text: '#475569' };
+    const status = DEAL_STATUS_STYLE[d.status] || { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' };
     const pay    = PAYMENT_LABELS[d.payment_method] || d.payment_method || '—';
     const date   = d.deal_date ? fmtDate(d.deal_date) : '—';
     const amount = fmtTotal(d.amount, d.currency);
