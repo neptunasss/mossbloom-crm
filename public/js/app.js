@@ -9,7 +9,7 @@ const STATUS_LABEL = { pending: 'Laukia', processing: 'Vykdomas', 'on-hold': 'Su
 const statusLabel = s => STATUS_LABEL[s] || s;
 
 const STATUS_STYLE = {
-  completed:  { bg: 'rgba(180,240,106,.15)', text: '#b4f06a' },
+  completed:  { bg: 'rgba(183,215,122,.15)', text: '#b7d77a' },
   processing: { bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
   pending:    { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
   'on-hold':  { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
@@ -20,7 +20,7 @@ const STATUS_STYLE = {
 
 const PROD_STATUS = {
   started: { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e', icon: '▶' },
-  ready:   { bg: 'rgba(180,240,106,.15)', text: '#b4f06a', icon: '✓' },
+  ready:   { bg: 'rgba(183,215,122,.15)', text: '#b7d77a', icon: '✓' },
 };
 
 const state = {
@@ -448,7 +448,7 @@ function renderCustomerPanel(data) {
   }).join('');
 
   const dealRows = (data.deals || []).map(d => {
-    const status = { pending:'rgba(224,160,48,.18)|#ffcf6e', processing:'rgba(43,179,204,.18)|#7fd8ea', completed:'rgba(180,240,106,.15)|#b4f06a', cancelled:'rgba(242,118,111,.18)|#ff9d97' }[d.status] || 'rgba(163,182,171,.14)|#b9cbc1';
+    const status = { pending:'rgba(224,160,48,.18)|#ffcf6e', processing:'rgba(43,179,204,.18)|#7fd8ea', completed:'rgba(183,215,122,.15)|#b7d77a', cancelled:'rgba(242,118,111,.18)|#ff9d97' }[d.status] || 'rgba(163,182,171,.14)|#b9cbc1';
     const [bg, text] = status.split('|');
     return `<div class="panel-order-row">
       <span style="font-size:11px;color:var(--text-muted);margin-right:6px">DEAL</span>

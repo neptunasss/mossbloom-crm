@@ -270,7 +270,7 @@ function renderChart(months) {
   if (!ctx) return;
   if (acctChart) acctChart.destroy();
 
-  const tickColor = '#8ba399';
+  const tickColor = '#74777c';
 
   if (acctChartMode === 'stores') {
     acctChart = new Chart(ctx, {
@@ -315,8 +315,8 @@ function chartOptions(tickColor, stacked) {
         labels: { color: '#9ca3af', font: { size: 11 }, padding: 20, boxWidth: 10 },
       },
       tooltip: {
-        backgroundColor: '#14221c',
-        borderColor: 'rgba(180,240,106,.28)',
+        backgroundColor: '#17191c',
+        borderColor: 'rgba(255,255,255,.13)',
         borderWidth: 1,
         titleColor: '#e5e7eb',
         bodyColor: '#9ca3af',
@@ -384,8 +384,8 @@ function renderExpensesChart(expData) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#14221c',
-          borderColor: 'rgba(180,240,106,.28)',
+          backgroundColor: '#17191c',
+          borderColor: 'rgba(255,255,255,.13)',
           borderWidth: 1,
           titleColor: '#e5e7eb',
           bodyColor: '#9ca3af',

@@ -16,7 +16,7 @@ const DEAL_STATUS_STYLE = {
   lead:        { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' },
   quoted:      { bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
   negotiating: { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
-  won:         { bg: 'rgba(180,240,106,.15)', text: '#b4f06a' },
+  won:         { bg: 'rgba(183,215,122,.15)', text: '#b7d77a' },
   lost:        { bg: 'rgba(242,118,111,.18)', text: '#ff9d97' },
 };
 
