@@ -38,7 +38,7 @@ The sheet is the whole company (MB Sydzei). Only attributed expenses count.
 ## Next
 Confirm the assumptions above, then the visual redesign.
 
-## Redesign, phase 1: shell and main dashboard (2026-12-24) — awaiting owner review, not deployed
+## Redesign, phase 1: shell and main dashboard (2026-12-24) — deployed 2026-12-24
 
 Done:
 - Design system `public/css/theme.css` (dark forest/lime, Geist, tabular numerals). Shell in `public/js/shell.js`:
@@ -55,7 +55,7 @@ Findings:
 - No B2B records for 2025, so there is no seasonal forecast and year-on-year comparisons are incomplete.
 - Most inbound mail without a reply is not from customers; the dashboard counts only known contacts.
 
-## Redesign, pass 2 (2026-12-24) — not deployed
+## Redesign, pass 2 (2026-12-24) — deployed
 
 Done:
 - Dashboard split into Apžvalga, Rinkos ir klientai, Tendencijos, Pelningumas. New analytics in
