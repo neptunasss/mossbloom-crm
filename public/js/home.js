@@ -1,13 +1,13 @@
 'use strict';
 
 // Main dashboard. All numbers come from GET /api/dashboard; this file only draws them.
-const STORE_COLOR = { bloom_lt: '#b7d77a', mossbloom_dk: '#7d9cc4', mossbloom_de: '#c9a36a', mossbloom_nl: '#a896bf', mossbloom_fr: '#c4847f', b2b: '#dfe3d2' };
-const GROUP_COLOR = { materials: '#b7d77a', salaries: '#a896bf', advertising: '#7d9cc4', shipping: '#c9a36a', services: '#c4847f', other: '#84878c' };
+const STORE_COLOR = { bloom_lt: '#B5E784', mossbloom_dk: '#5B8FD9', mossbloom_de: '#B8862F', mossbloom_nl: '#9677CC', mossbloom_fr: '#CF6B70', b2b: '#2E9E90' };
+const GROUP_COLOR = { materials: '#B5E784', salaries: '#9677CC', advertising: '#5B8FD9', shipping: '#B8862F', services: '#CF6B70', other: '#8C999D' };
 const SERIES = [
-  { key: 'net', label: 'Pajamos be PVM', color: '#b7d77a' },
-  { key: 'profit', label: 'Veiklos pelnas (įvert.)', color: '#7d9cc4' },
-  { key: 'expenses', label: 'Veiklos sąnaudos', color: '#c9a36a' },
-  { key: 'previous', label: 'Ankstesnio laikotarpio pajamos', color: '#84878c' },
+  { key: 'net', label: 'Pajamos be PVM', color: '#B5E784' },
+  { key: 'profit', label: 'Veiklos pelnas (įvert.)', color: '#5B8FD9' },
+  { key: 'expenses', label: 'Veiklos sąnaudos', color: '#B8862F' },
+  { key: 'previous', label: 'Ankstesnio laikotarpio pajamos', color: '#8C999D' },
 ];
 const GRAINS = [['day', 'Dienos'], ['week', 'Savaitės'], ['month', 'Mėnesiai'], ['quarter', 'Ketvirčiai'], ['year', 'Metai'], ['cumulative', 'Kaupiamai']];
 const TABS = [['overview', 'Apžvalga', 'layout-dashboard'], ['markets', 'Rinkos ir klientai', 'globe-2'], ['trends', 'Tendencijos', 'trending-up'], ['profit', 'Pelningumas', 'pie-chart']];
@@ -114,7 +114,7 @@ function chart(id, option, onClick) {
   el.innerHTML = '';
   const c = echarts.init(el, null, { renderer: 'canvas' });
   c.setOption({
-    textStyle: { fontFamily: 'Geist, system-ui, sans-serif', color: '#a2a5a9' },
+    textStyle: { fontFamily: 'Geist, system-ui, sans-serif', color: '#B4BEC1' },
     animationDuration: 900,
     animationEasing: 'cubicOut',
     aria: { enabled: true },
@@ -129,21 +129,21 @@ function resizeCharts() {
 }
 
 const tipRow = (color, label, value) => `<div class="mb-tip-row"><i style="background:${color}"></i><span>${label}</span><b>${value}</b></div>`;
-const tooltip = extra => ({ className: 'mb-tip', backgroundColor: 'rgba(23,25,28,.96)', borderColor: 'rgba(183,215,122,.28)', borderWidth: 1, padding: [11, 14], textStyle: { color: '#ececee', fontSize: 13 }, confine: true, ...extra });
+const tooltip = extra => ({ className: 'mb-tip', backgroundColor: 'rgba(26,34,36,.96)', borderColor: 'rgba(181, 231, 132,.28)', borderWidth: 1, padding: [11, 14], textStyle: { color: '#F0F3F4', fontSize: 13 }, confine: true, ...extra });
 /** Shared tooltip for category charts; `title` turns the axis value into a heading. */
 const axisTip = (format, title) => tooltip({
   trigger: 'axis',
-  axisPointer: { type: 'line', lineStyle: { color: 'rgba(183,215,122,.45)', width: 1 } },
+  axisPointer: { type: 'line', lineStyle: { color: 'rgba(181, 231, 132,.45)', width: 1 } },
   formatter: list => `<div class="mb-tip-h">${title ? title(list[0]) : list[0].axisValueLabel}</div>${list.filter(p => p.value != null)
     .map(p => tipRow(p.color?.colorStops ? p.color.colorStops[0].color : p.color, p.seriesName, format(p.value))).join('')}`,
 });
-const axis = extra => ({ axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#84878c', fontSize: 12.5, margin: 12 }, splitLine: { lineStyle: { color: 'rgba(255,255,255,.05)', type: 'solid' } }, ...extra });
+const axis = extra => ({ axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#8C999D', fontSize: 12.5, margin: 12 }, splitLine: { lineStyle: { color: 'rgba(255,255,255,.05)', type: 'solid' } }, ...extra });
 const catAxis = (data, extra) => axis({ type: 'category', data, splitLine: { show: false }, ...extra });
-const valueAxis = extra => axis({ type: 'value', axisLabel: { color: '#84878c', fontSize: 12.5, formatter: v => (v === 0 ? '0' : `€${compact(v)}`) }, ...extra });
-const legend = () => ({ top: 0, right: 0, icon: 'roundRect', itemWidth: 11, itemHeight: 11, itemGap: 18, textStyle: { color: '#a2a5a9', fontSize: 13 }, inactiveColor: '#4a4d52' });
+const valueAxis = extra => axis({ type: 'value', axisLabel: { color: '#8C999D', fontSize: 12.5, formatter: v => (v === 0 ? '0' : `€${compact(v)}`) }, ...extra });
+const legend = () => ({ top: 0, right: 0, icon: 'roundRect', itemWidth: 11, itemHeight: 11, itemGap: 18, textStyle: { color: '#B4BEC1', fontSize: 13 }, inactiveColor: '#46555A' });
 const vertical = (from, to) => new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: from }, { offset: 1, color: to }]);
 const fade = color => vertical(`${color}22`, `${color}00`);
-const barStyle = color => ({ color, borderRadius: [2, 2, 0, 0] });
+const barStyle = color => ({ color, borderRadius: [4, 4, 0, 0] });
 // straight segments only: a smoothed line would invent values between the points
 const line = (name, data, color, extra) => ({ name, type: 'line', data, symbol: 'circle', symbolSize: 7, showSymbol: data.length <= 31, itemStyle: { color }, lineStyle: { width: 1.8, color }, emphasis: { focus: 'series', scale: 1.6 }, ...extra });
 
@@ -166,16 +166,16 @@ const draw = {
     const open = !cumulative && g !== 'day' && cur.length > 1 && cur.at(-1).k === bucketKey(home.now, g) && home.period.to >= home.now;
     const series = SERIES.filter(s => !hiddenSeries.has(s.key) && !(cumulative && s.key !== 'net' && s.key !== 'previous')).map(s => line(s.label, values(s.key), s.color, {
       showSymbol: cur.length < 3,
-      lineStyle: s.key === 'previous' ? { width: 1.2, type: 'dashed', color: s.color } : { width: s.key === 'net' ? 2 : 1.4, color: s.color },
-      areaStyle: s.key === 'net' ? { color: fade(s.color) } : undefined,
+      lineStyle: s.key === 'previous' ? { width: 1.2, type: 'dashed', color: s.color } : s.key === 'net' ? { width: 2.4, color: s.color, shadowBlur: 9, shadowColor: 'rgba(181,231,132,.38)', shadowOffsetY: 3 } : { width: 1.6, color: s.color },
+      areaStyle: s.key === 'net' ? { color: vertical('rgba(181,231,132,.26)', 'rgba(181,231,132,0)') } : undefined,
     }));
-    if (open && series.length) series[0].markArea = { silent: true, itemStyle: { color: 'rgba(255,255,255,.035)' }, label: { color: '#84878c', fontSize: 12, position: 'insideTopRight', formatter: 'Nebaigtas' }, data: [[{ xAxis: labels.at(-2) }, { xAxis: labels.at(-1) }]] };
+    if (open && series.length) series[0].markArea = { silent: true, itemStyle: { color: 'rgba(255,255,255,.035)' }, label: { color: '#8C999D', fontSize: 12, position: 'insideTopRight', formatter: 'Nebaigtas' }, data: [[{ xAxis: labels.at(-2) }, { xAxis: labels.at(-1) }]] };
     chart('c-revenue', {
       grid: { left: 6, right: 30, top: 18, bottom: cur.length > 40 ? 50 : 6, containLabel: true },
       tooltip: axisTip(v => money(v, 2), p => `${p.axisValueLabel}${open && p.dataIndex === cur.length - 1 ? ' · nebaigtas laikotarpis' : ''}`),
       xAxis: catAxis(labels, { boundaryGap: false }),
       yAxis: valueAxis(),
-      dataZoom: cur.length > 40 ? [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 6, borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,.04)', fillerColor: 'rgba(183,215,122,.14)', textStyle: { color: '#84878c' } }] : [],
+      dataZoom: cur.length > 40 ? [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 6, borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,.04)', fillerColor: 'rgba(181, 231, 132,.14)', textStyle: { color: '#8C999D' } }] : [],
       series,
     });
   },
@@ -187,8 +187,8 @@ const draw = {
       xAxis: catAxis(t.months.map(m => ltMonth(m.m)), { boundaryGap: false, show: false }),
       yAxis: valueAxis({ show: false }),
       series: [
-        line('Faktas', t.months.map(m => m.cumulative), '#b7d77a', { showSymbol: false }),
-        line('Tikslas', t.months.map(m => Math.round(m.targetCumulative)), '#84878c', { showSymbol: false, lineStyle: { width: 1.6, type: 'dashed', color: '#84878c' } }),
+        line('Faktas', t.months.map(m => m.cumulative), '#B5E784', { showSymbol: false }),
+        line('Tikslas', t.months.map(m => Math.round(m.targetCumulative)), '#8C999D', { showSymbol: false, lineStyle: { width: 1.6, type: 'dashed', color: '#8C999D' } }),
       ],
     });
   },
@@ -202,20 +202,20 @@ const draw = {
     chart('c-map', {
       tooltip: tooltip({ trigger: 'item', formatter: p => {
         const c = list.find(x => x.code === p.name);
-        return `<div class="mb-tip-h">${countryName(p.name)}</div>${c ? tipRow('#b7d77a', 'Pajamos be PVM', money(c.revenue, 2)) + tipRow('#7d9cc4', 'Užsakymai', c.orders) : 'Užsakymų šiuo laikotarpiu nėra'}`;
+        return `<div class="mb-tip-h">${countryName(p.name)}</div>${c ? tipRow('#B5E784', 'Pajamos be PVM', money(c.revenue, 2)) + tipRow('#5B8FD9', 'Užsakymai', c.orders) : 'Užsakymų šiuo laikotarpiu nėra'}`;
       } }),
       series: [{
         type: 'map', map: 'europe', roam: true, scaleLimit: { min: 0.6, max: 7 }, aspectScale: 0.58, left: 0, right: 0, top: 0, bottom: 0, boundingCoords: [[-9, 66], [31, 43]],
-        itemStyle: { areaColor: '#17191c', borderColor: 'rgba(255,255,255,.26)', borderWidth: 0.8 },
-        emphasis: { itemStyle: { areaColor: '#4d5836', borderColor: '#cfe39f', borderWidth: 1.6 }, label: { show: false } },
+        itemStyle: { areaColor: '#1A2224', borderColor: 'rgba(255,255,255,.26)', borderWidth: 0.8 },
+        emphasis: { itemStyle: { areaColor: '#4d5836', borderColor: '#D2F3AE', borderWidth: 1.6 }, label: { show: false } },
         select: { disabled: true },
         data: list.map(c => {
           // square-root scale, so a small market is still clearly lit
           const k = Math.sqrt(c.revenue / max);
           return {
             name: c.code, value: c.revenue,
-            itemStyle: { areaColor: `rgb(${Math.round(62 + 121 * k)}, ${Math.round(72 + 143 * k)}, ${Math.round(48 + 74 * k)})`, borderColor: '#cfe39f', borderWidth: 1.2 },
-            label: { show: true, formatter: `{n|${countryName(c.code)}}\n{v|${short(c.revenue)}}`, backgroundColor: 'rgba(13,14,16,.9)', borderColor: 'rgba(183,215,122,.4)', borderWidth: 1, borderRadius: 4, padding: [5, 8], rich: { n: { color: '#a2a5a9', fontSize: 11, lineHeight: 15 }, v: { color: '#ececee', fontSize: 13, fontWeight: 500, lineHeight: 18 } } },
+            itemStyle: { areaColor: `rgb(${Math.round(58 + 123 * k)}, ${Math.round(78 + 153 * k)}, ${Math.round(52 + 80 * k)})`, borderColor: '#D2F3AE', borderWidth: 1.2 },
+            label: { show: true, formatter: `{n|${countryName(c.code)}}\n{v|${short(c.revenue)}}`, backgroundColor: 'rgba(16,21,22,.9)', borderColor: 'rgba(181, 231, 132,.4)', borderWidth: 1, borderRadius: 4, padding: [5, 8], rich: { n: { color: '#B4BEC1', fontSize: 11, lineHeight: 15 }, v: { color: '#F0F3F4', fontSize: 13, fontWeight: 500, lineHeight: 18 } } },
           };
         }),
       }],
@@ -224,14 +224,14 @@ const draw = {
   contribution() {
     const donut = (id, data, title) => chart(id, {
       tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${p.name}</div>${tipRow(p.color, 'Pajamos', money(p.value, 2))}${tipRow(p.color, 'Dalis', `${p.percent}%`)}` }),
-      legend: { bottom: 0, icon: 'circle', itemWidth: 9, textStyle: { color: '#a2a5a9', fontSize: 12 } },
-      title: { text: title, left: 'center', top: '35%', textStyle: { color: '#84878c', fontSize: 13, fontWeight: 500 } },
+      legend: { bottom: 0, icon: 'circle', itemWidth: 9, textStyle: { color: '#B4BEC1', fontSize: 12 } },
+      title: { text: title, left: 'center', top: '35%', textStyle: { color: '#8C999D', fontSize: 13, fontWeight: 500 } },
       series: [{ type: 'pie', radius: ['66%', '74%'], center: ['50%', '39%'], padAngle: 1, itemStyle: { borderRadius: 2 }, label: { show: false }, emphasis: { scaleSize: 9,  }, data }],
     });
     const channels = home.markets.filter(m => m.revenue > 0).map(m => ({ name: m.name, value: Math.round(m.revenue * 100) / 100, itemStyle: { color: STORE_COLOR[m.id] } }));
-    const palette = ['#b7d77a', '#7d9cc4', '#c9a36a', '#a896bf', '#c4847f', '#dfe3d2', '#84878c'];
+    const palette = ['#B5E784', '#5B8FD9', '#B8862F', '#9677CC', '#CF6B70', '#2E9E90', '#8C999D'];
     const countries = [...home.countries.list.map((c, i) => ({ name: countryName(c.code), value: Math.round(c.revenue * 100) / 100, itemStyle: { color: palette[i % palette.length] } })),
-      ...(home.countries.unknown > 0 ? [{ name: 'Nežinoma', value: Math.round(home.countries.unknown * 100) / 100, itemStyle: { color: '#4a4d52' } }] : [])];
+      ...(home.countries.unknown > 0 ? [{ name: 'Nežinoma', value: Math.round(home.countries.unknown * 100) / 100, itemStyle: { color: '#46555A' } }] : [])];
     if (channels.length) donut('c-channel', channels, 'Kanalai');
     if (countries.length) donut('c-country', countries, 'Šalys');
   },
@@ -244,8 +244,8 @@ const draw = {
       xAxis: catAxis(h.map(m => `${ltMonth(m.m)} ${m.m.slice(2, 4)}`)),
       yAxis: valueAxis(),
       series: [
-        { name: 'B2B', type: 'bar', stack: 's', barMaxWidth: 34, data: h.map(m => Math.round(m.b2b)), itemStyle: { color: '#b7d77a' } },
-        { name: 'B2C (internetinės parduotuvės)', type: 'bar', stack: 's', barMaxWidth: 34, data: h.map(m => Math.round(m.b2c)), itemStyle: barStyle('#7d9cc4') },
+        { name: 'B2B', type: 'bar', stack: 's', barMaxWidth: 34, data: h.map(m => Math.round(m.b2b)), itemStyle: { color: '#B5E784' } },
+        { name: 'B2C (internetinės parduotuvės)', type: 'bar', stack: 's', barMaxWidth: 34, data: h.map(m => Math.round(m.b2c)), itemStyle: barStyle('#5B8FD9') },
       ],
     });
   },
@@ -255,11 +255,11 @@ const draw = {
       grid: { left: 4, right: 10, top: 38, bottom: 4, containLabel: true },
       legend: legend(),
       tooltip: axisTip(v => money(v), p => ltDate(s[p.dataIndex].d)),
-      xAxis: catAxis(s.map(x => `${ltMonth(x.d)} ${x.d.slice(2, 4)}`), { boundaryGap: false, axisLabel: { color: '#84878c', fontSize: 12.5, interval: i => s[i].d.endsWith('-01') } }),
+      xAxis: catAxis(s.map(x => `${ltMonth(x.d)} ${x.d.slice(2, 4)}`), { boundaryGap: false, axisLabel: { color: '#8C999D', fontSize: 12.5, interval: i => s[i].d.endsWith('-01') } }),
       yAxis: valueAxis(),
       series: [
-        line('Paskutinės 90 d.', s.map(x => Math.round(x.r90)), '#7d9cc4', { showSymbol: false, areaStyle: { color: fade('#7d9cc4') } }),
-        line('Paskutinės 30 d.', s.map(x => Math.round(x.r30)), '#b7d77a', { showSymbol: false }),
+        line('Paskutinės 90 d.', s.map(x => Math.round(x.r90)), '#5B8FD9', { showSymbol: false, areaStyle: { color: fade('#5B8FD9') } }),
+        line('Paskutinės 30 d.', s.map(x => Math.round(x.r30)), '#B5E784', { showSymbol: false }),
       ],
     });
   },
@@ -269,11 +269,11 @@ const draw = {
     // one huge B2B day must not wash out every other day
     const top = values[Math.floor(values.length * 0.92)] || values.at(-1) || 1;
     chart('c-heatmap', {
-      tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${ltDate(p.value[0])}</div>${tipRow('#b7d77a', 'Pajamos be PVM', money(p.value[1], 2))}` }),
-      visualMap: { min: 0, max: top, orient: 'horizontal', right: 0, bottom: 0, text: [`${short(top)}+`, '€0'], textStyle: { color: '#84878c' }, inRange: { color: ['#17191c', '#2f3625', '#546137', '#849a52', '#b7d77a'] } },
-      calendar: { top: 28, left: 44, right: 8, bottom: 40, range: [days[0][0], days.at(-1)[0]], cellSize: ['auto', 'auto'], splitLine: { show: false }, itemStyle: { color: '#141618', borderColor: '#0a0b0c', borderWidth: 4 },
-        dayLabel: { firstDay: 1, nameMap: ['S', 'P', 'A', 'T', 'K', 'Pn', 'Š'], color: '#84878c' }, monthLabel: { nameMap: MONTHS, color: '#a2a5a9', fontSize: 12 }, yearLabel: { show: false } },
-      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data: days, itemStyle: { borderRadius: 4 }, emphasis: { itemStyle: { borderColor: '#ececee', borderWidth: 1 } } }],
+      tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${ltDate(p.value[0])}</div>${tipRow('#B5E784', 'Pajamos be PVM', money(p.value[1], 2))}` }),
+      visualMap: { min: 0, max: top, orient: 'horizontal', right: 0, bottom: 0, text: [`${short(top)}+`, '€0'], textStyle: { color: '#8C999D' }, inRange: { color: ['#1A2224', '#2f3625', '#546137', '#849a52', '#B5E784'] } },
+      calendar: { top: 28, left: 44, right: 8, bottom: 40, range: [days[0][0], days.at(-1)[0]], cellSize: ['auto', 'auto'], splitLine: { show: false }, itemStyle: { color: '#141618', borderColor: '#0C1011', borderWidth: 4 },
+        dayLabel: { firstDay: 1, nameMap: ['S', 'P', 'A', 'T', 'K', 'Pn', 'Š'], color: '#8C999D' }, monthLabel: { nameMap: MONTHS, color: '#B4BEC1', fontSize: 12 }, yearLabel: { show: false } },
+      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data: days, itemStyle: { borderRadius: 4 }, emphasis: { itemStyle: { borderColor: '#F0F3F4', borderWidth: 1 } } }],
     });
   },
   growth() {
@@ -283,8 +283,8 @@ const draw = {
       grid: { left: 4, right: 6, top: 14, bottom: 4, containLabel: true },
       tooltip: axisTip(v => `${v > 0 ? '+' : ''}${v}%`),
       xAxis: catAxis(data.map(d => `${ltMonth(d.m)}${d.m === running() ? '*' : ''}`)),
-      yAxis: valueAxis({ axisLabel: { color: '#84878c', fontSize: 12.5, formatter: '{value}%' }, max: v => Math.min(Math.ceil(v.max / 50) * 50, 300) }),
-      series: [{ name: 'Pokytis nuo ankstesnio mėnesio', type: 'bar', barMaxWidth: 30, data: data.map(d => (d.v == null ? null : { value: Math.round(d.v), itemStyle: d.v >= 0 ? barStyle('#b7d77a') : { color: '#c4847f', borderRadius: [0, 0, 2, 2] } })) }],
+      yAxis: valueAxis({ axisLabel: { color: '#8C999D', fontSize: 12.5, formatter: '{value}%' }, max: v => Math.min(Math.ceil(v.max / 50) * 50, 300) }),
+      series: [{ name: 'Pokytis nuo ankstesnio mėnesio', type: 'bar', barMaxWidth: 30, data: data.map(d => (d.v == null ? null : { value: Math.round(d.v), itemStyle: d.v >= 0 ? barStyle('#B5E784') : { color: '#CF6B70', borderRadius: [0, 0, 2, 2] } })) }],
     });
   },
   aov() {
@@ -294,7 +294,7 @@ const draw = {
       tooltip: axisTip(v => money(v)),
       xAxis: catAxis(h.map(m => `${ltMonth(m.m)}${m.incomplete ? '*' : ''}`), { boundaryGap: false }),
       yAxis: valueAxis(),
-      series: [line('Vidutinis užsakymas su PVM', h.map(m => (m.aov == null ? null : Math.round(m.aov))), '#a896bf', { showSymbol: true, areaStyle: { color: fade('#a896bf') } })],
+      series: [line('Vidutinis užsakymas su PVM', h.map(m => (m.aov == null ? null : Math.round(m.aov))), '#9677CC', { showSymbol: true, areaStyle: { color: fade('#9677CC') } })],
     });
   },
   yoy() {
@@ -310,9 +310,9 @@ const draw = {
       xAxis: catAxis(MONTHS),
       yAxis: valueAxis(),
       series: [
-        { name: `${year - 1} B2C`, type: 'bar', barMaxWidth: 22, data: get(year - 1, 'b2c'), itemStyle: barStyle('#4f5358') },
-        { name: `${year} B2C`, type: 'bar', barMaxWidth: 22, data: get(year, 'b2c'), itemStyle: barStyle('#7d9cc4') },
-        line(`${year} iš viso su B2B`, get(year, 'net'), '#b7d77a', { showSymbol: true }),
+        { name: `${year - 1} B2C`, type: 'bar', barMaxWidth: 22, data: get(year - 1, 'b2c'), itemStyle: barStyle('#46555A') },
+        { name: `${year} B2C`, type: 'bar', barMaxWidth: 22, data: get(year, 'b2c'), itemStyle: barStyle('#5B8FD9') },
+        line(`${year} iš viso su B2B`, get(year, 'net'), '#B5E784', { showSymbol: true }),
       ],
     });
   },
@@ -323,13 +323,13 @@ const draw = {
     const data = w.map((s, n) => {
       const from = s.total ? 0 : level;
       level = s.total ? s.value : level + s.value;
-      const color = !s.total ? '#8a6f62' : s.value < 0 ? '#e58078' : s.key === 'profit' ? '#b7d77a' : '#b7d77a';
+      const color = !s.total ? '#8F6F68' : s.value < 0 ? '#e58078' : s.key === 'profit' ? '#B5E784' : '#B5E784';
       return { value: [n, from, level], itemStyle: { color } };
     });
     chart('c-waterfall', {
       grid: { left: 4, right: 4, top: 30, bottom: 4, containLabel: true },
-      tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${w[p.dataIndex].label}</div>${tipRow('#b7d77a', 'Suma', money(w[p.dataIndex].value, 2))}` }),
-      xAxis: catAxis(w.map(s => s.label.replace(' (įvert.)', '')), { axisLabel: { color: '#84878c', fontSize: 11.5, interval: 0, width: Math.max(48, Math.floor((document.getElementById('c-waterfall')?.clientWidth || 640) / w.length) - 6), overflow: 'break' } }),
+      tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${w[p.dataIndex].label}</div>${tipRow('#B5E784', 'Suma', money(w[p.dataIndex].value, 2))}` }),
+      xAxis: catAxis(w.map(s => s.label.replace(' (įvert.)', '')), { axisLabel: { color: '#8C999D', fontSize: 11.5, interval: 0, width: Math.max(48, Math.floor((document.getElementById('c-waterfall')?.clientWidth || 640) / w.length) - 6), overflow: 'break' } }),
       yAxis: valueAxis(),
       series: [{
         type: 'custom', data, encode: { x: 0, y: [1, 2] },
@@ -340,7 +340,7 @@ const draw = {
           const color = api.visual('color');
           return { type: 'group', children: [
             { type: 'rect', shape: { x: x - width / 2, y: top, width, height: Math.max(2, bottom - top), r: 2 }, style: { fill: color } },
-            { type: 'text', style: { x, y: top - 6, text: compact(w[params.dataIndex].value), textAlign: 'center', textVerticalAlign: 'bottom', fill: '#ececee', fontSize: 12.5, fontWeight: 400 } },
+            { type: 'text', style: { x, y: top - 6, text: compact(w[params.dataIndex].value), textAlign: 'center', textVerticalAlign: 'bottom', fill: '#F0F3F4', fontSize: 12.5, fontWeight: 400 } },
           ] };
         },
       }],
@@ -355,8 +355,8 @@ const draw = {
       grid: { left: 4, right: 8, top: 14, bottom: 4, containLabel: true },
       tooltip: axisTip(v => `${v}%`, p => `${monthName(h[p.dataIndex].m)}${h[p.dataIndex].unclassified ? ` · neįtraukta ${money(h[p.dataIndex].unclassified)}` : ''}`),
       xAxis: catAxis(h.map(m => `${ltMonth(m.m)}${m.incomplete ? '*' : ''}`)),
-      yAxis: valueAxis({ axisLabel: { color: '#84878c', fontSize: 12.5, formatter: '{value}%' }, min: v => Math.max(-100, Math.floor(Math.min(0, v.min) / 20) * 20) }),
-      series: [{ name: 'Veiklos pelno marža', type: 'bar', barMaxWidth: 30, data: h.map(m => (m.margin == null || m.incomplete ? null : { value: Math.round(m.margin), itemStyle: m.margin < 0 ? { color: '#e58078', borderRadius: 6 } : m.unclassified ? { color: 'rgba(224,160,48,.55)', borderColor: '#c9a36a', borderWidth: 1.5, borderType: 'dashed', borderRadius: [6, 6, 0, 0] } : barStyle('#b7d77a') })) }],
+      yAxis: valueAxis({ axisLabel: { color: '#8C999D', fontSize: 12.5, formatter: '{value}%' }, min: v => Math.max(-100, Math.floor(Math.min(0, v.min) / 20) * 20) }),
+      series: [{ name: 'Veiklos pelno marža', type: 'bar', barMaxWidth: 30, data: h.map(m => (m.margin == null || m.incomplete ? null : { value: Math.round(m.margin), itemStyle: m.margin < 0 ? { color: '#e58078', borderRadius: 6 } : m.unclassified ? { color: 'rgba(224,160,48,.55)', borderColor: '#B8862F', borderWidth: 1.5, borderType: 'dashed', borderRadius: [6, 6, 0, 0] } : barStyle('#B5E784') })) }],
     });
   },
   breakeven() {
@@ -368,8 +368,8 @@ const draw = {
       xAxis: catAxis(h.map(m => `${ltMonth(m.m)}${m.incomplete ? '*' : ''}`)),
       yAxis: valueAxis(),
       series: [
-        { name: 'Pajamos be PVM', type: 'bar', barMaxWidth: 28, data: h.map(m => Math.round(m.net)), itemStyle: barStyle('#b7d77a') },
-        line('Lūžio taškas', h.map(m => (m.breakEven == null ? null : Math.round(m.breakEven))), '#c9a36a', { showSymbol: true }),
+        { name: 'Pajamos be PVM', type: 'bar', barMaxWidth: 28, data: h.map(m => Math.round(m.net)), itemStyle: barStyle('#B5E784') },
+        line('Lūžio taškas', h.map(m => (m.breakEven == null ? null : Math.round(m.breakEven))), '#B8862F', { showSymbol: true }),
       ],
     });
   },
@@ -382,9 +382,9 @@ const draw = {
       xAxis: catAxis(months.map(m => `${bucketLabel(m.k, 'month')}${m.k === running() ? '*' : ''}`)),
       yAxis: valueAxis(),
       series: [
-        { name: 'Gauta', type: 'bar', data: months.map(m => Math.round(m.cashIn)), barMaxWidth: 18, itemStyle: barStyle('#b7d77a') },
-        { name: 'Sumokėta', type: 'bar', data: months.map(m => Math.round(m.cashOut)), barMaxWidth: 18, itemStyle: barStyle('#8a6f62') },
-        line('Grynas srautas', months.map(m => Math.round(m.cashIn - m.cashOut)), '#ececee', { showSymbol: true }),
+        { name: 'Gauta', type: 'bar', data: months.map(m => Math.round(m.cashIn)), barMaxWidth: 18, itemStyle: barStyle('#B5E784') },
+        { name: 'Sumokėta', type: 'bar', data: months.map(m => Math.round(m.cashOut)), barMaxWidth: 18, itemStyle: barStyle('#8F6F68') },
+        line('Grynas srautas', months.map(m => Math.round(m.cashIn - m.cashOut)), '#F0F3F4', { showSymbol: true }),
       ],
     });
   },
@@ -393,14 +393,14 @@ const draw = {
     const used = x.series.filter(s => s.value > 0);
     if (used.length) chart('c-expense-donut', {
       tooltip: tooltip({ trigger: 'item', formatter: p => `<div class="mb-tip-h">${p.name}</div>${tipRow(p.color, 'Suma', money(p.value, 2))}${tipRow(p.color, 'Dalis', `${p.percent}%`)}` }),
-      series: [{ type: 'pie', radius: ['78%', '88%'], padAngle: 1, itemStyle: { borderRadius: 2 }, label: { show: true, position: 'center', formatter: () => `{a|${short(used.reduce((s, r) => s + r.value, 0))}}\n{b|priskirta}`, rich: { a: { color: '#ececee', fontSize: 20, fontWeight: 300, lineHeight: 28 }, b: { color: '#84878c', fontSize: 12 } } }, data: used.map(s => ({ name: s.label, value: Math.round(s.value * 100) / 100, key: s.key, itemStyle: { color: GROUP_COLOR[s.key] } })) }],
+      series: [{ type: 'pie', radius: ['78%', '88%'], padAngle: 1, itemStyle: { borderRadius: 2 }, label: { show: true, position: 'center', formatter: () => `{a|${short(used.reduce((s, r) => s + r.value, 0))}}\n{b|priskirta}`, rich: { a: { color: '#F0F3F4', fontSize: 20, fontWeight: 300, lineHeight: 28 }, b: { color: '#8C999D', fontSize: 12 } } }, data: used.map(s => ({ name: s.label, value: Math.round(s.value * 100) / 100, key: s.key, itemStyle: { color: GROUP_COLOR[s.key] } })) }],
     }, p => openDrawer(p.name, e => e.group === p.data.key));
     chart('c-expense-months', {
       grid: { left: 4, right: 4, top: 10, bottom: 4, containLabel: true },
       tooltip: axisTip(v => money(v)),
       xAxis: catAxis(x.months.map(m => `${ltMonth(m)}${m === running() ? '*' : ''}`)),
       yAxis: valueAxis(),
-      series: x.series.map(s => ({ name: s.label, type: 'bar', stack: 'e', barMaxWidth: 26, data: s.monthly.map(v => Math.round(v)), itemStyle: { color: GROUP_COLOR[s.key], borderColor: '#0a0b0c', borderWidth: 1 }, emphasis: { focus: 'series' } })),
+      series: x.series.map(s => ({ name: s.label, type: 'bar', stack: 'e', barMaxWidth: 26, data: s.monthly.map(v => Math.round(v)), itemStyle: { color: GROUP_COLOR[s.key], borderColor: '#0C1011', borderWidth: 1 }, emphasis: { focus: 'series' } })),
     });
   },
 };
@@ -520,30 +520,29 @@ function animateCounts(root) {
 function headCards() {
   const c = home.kpi.current, p = home.kpi.previous, q = home.quality;
   const flag = q.count ? '<span class="mb-flag" title="Neįtrauktos neklasifikuotos išlaidos">nepilna</span>' : '';
-  const metric = (label, value, extra) => `<div><dt>${label}</dt><dd>${value}</dd>${extra}</div>`;
-  return `<section class="mb-summary" aria-label="Pagrindiniai rodikliai">
-    <div class="mb-primary">
-      <div class="label">Pajamos be PVM</div>
-      <div class="value">${counted(c.netIncomeEUR)}</div>
-      <div class="note">${delta(c.netIncomeEUR, p.netIncomeEUR)}nei ankstesnį laikotarpį · su PVM ${money(c.incomeEUR)}</div>
-    </div>
-    <dl class="mb-metrics">
-      ${metric(`Veiklos pelnas (įvert.)${flag}`, money(c.profitEUR), delta(c.profitEUR, p.profitEUR))}
-      ${metric(`Pinigų srautas${flag}`, money(c.cashFlowEUR), delta(c.cashFlowEUR, p.cashFlowEUR))}
+  const card = (icon, label, value, cur, prev, format, note = '') => `<article class="mb-kpi">
+    <div class="mb-kpi-top"><div><div class="label">${label}</div><span class="value">${value}</span>${delta(cur, prev)}${note}</div><span class="mb-ico"><i data-lucide="${icon}"></i></span></div>
+    <div class="mb-kpi-foot">${prev ? `<b>${cur - prev >= 0 ? '+' : ''}${format(cur - prev)}</b>nuo ankstesnio laikotarpio` : 'Ankstesnio laikotarpio duomenų nėra'}</div></article>`;
+  const metric = (label, value, extra) => `<div><dt>${label}</dt><dd>${value}${extra}</dd></div>`;
+  return `<section class="mb-kpis" aria-label="Pagrindiniai rodikliai">
+      ${card('euro', 'Pajamos be PVM', counted(c.netIncomeEUR), c.netIncomeEUR, p.netIncomeEUR, money)}
+      ${card('trending-up', 'Veiklos pelnas (įvert.)', counted(c.profitEUR), c.profitEUR, p.profitEUR, money, flag)}
+      ${card('wallet', 'Pinigų srautas', counted(c.cashFlowEUR), c.cashFlowEUR, p.cashFlowEUR, money, flag)}
+      ${card('shopping-bag', 'Užsakymai', counted(c.orderCount, 'count'), c.orderCount, p.orderCount, v => v.toLocaleString('lt-LT'))}
+    </section>
+    <dl class="mb-strip">
       ${metric('Pelno marža (įvert.)', c.netIncomeEUR ? `${c.profitMarginPct.toLocaleString('lt-LT', { maximumFractionDigits: 1 })}%` : '—', c.netIncomeEUR && p.netIncomeEUR ? delta(c.profitMarginPct, p.profitMarginPct, { points: true }) : delta(null, null))}
-      ${metric('Užsakymai', c.orderCount.toLocaleString('lt-LT'), delta(c.orderCount, p.orderCount))}
       ${metric('Vidutinis užsakymas', c.orderCount ? money(c.avgOrderEUR) : '—', delta(c.orderCount ? c.avgOrderEUR : null, p.avgOrderEUR))}
       ${metric('Bendrasis pelnas (įvert.)', money(c.grossProfitEUR), delta(c.grossProfitEUR, p.grossProfitEUR))}
       ${metric('Faktinės išlaidos', money(c.cashOutEUR), delta(c.cashOutEUR, p.cashOutEUR, { inverse: true }))}
-      ${metric('Laukiama apmokėjimų', money(c.outstandingEUR), '<span class="mb-delta flat">neįskaičiuota</span>')}
-    </dl>
-  </section>`;
+      ${metric('Laukiama apmokėjimų', money(c.outstandingEUR), '<small>neįskaičiuota</small>')}
+    </dl>`;
 }
 
 function qualityBanner() {
   const q = home.quality;
   if (!q.count) return '';
-  return `<section class="mb-quality" role="status">
+  return `<section class="mb-quality" role="status"><i data-lucide="alert-triangle"></i>
     <span><strong>Skaičiai nepilni.</strong>Priskirta ${Math.round(q.pct)}% išlaidų sumos; neįtraukta ${money(q.unclassified)} (${q.count} įr.). Pelnas gali būti mažesnis iki <b>${money(q.profitAtRisk)}</b>, pinigų srautas — iki <b>${money(q.cashAtRisk)}</b>.</span>
     <button type="button" class="mb-btn ghost" data-action="classify">Priskirti išlaidas</button></section>`;
 }
@@ -560,10 +559,15 @@ const body = {
   target() {
     const t = home.target;
     const pace = ((t.achieved - t.paceGap) / t.goal) * 100;
+    const ticks = Array.from({ length: 40 }, (_, i) => {
+      const at = (i + 1) * 2.5;
+      return `<i class="${at <= t.achievedPct ? 'done' : at <= pace ? 'due' : ''}${pace > at - 2.5 && pace <= at ? ' now' : ''}"></i>`;
+    }).join('');
     return { sub: `${t.year} m.`, right: `${chips([['gross', 'su PVM'], ['net', 'be PVM']], t.basis, 'basis')}<button type="button" class="mb-chip" data-action="target">Keisti</button>`,
       html: `<div class="mb-target-big">${counted(t.achieved)}<small>iš ${money(t.goal)}</small></div>
-      <div class="mb-progress" role="progressbar" aria-valuenow="${Math.round(t.achievedPct)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.min(100, t.achievedPct)}%"></span><i style="left:${Math.min(100, pace)}%" title="Kiek turėjo būti pasiekta šiandien"></i></div>
-      <div class="mb-progress-labels"><b>${t.achievedPct.toLocaleString('lt-LT', { maximumFractionDigits: 1 })}%</b><span class="${t.paceGap >= 0 ? 'good' : 'bad'}">${t.paceGap >= 0 ? 'Lenkiame tempą' : 'Atsiliekame'} ${money(Math.abs(t.paceGap))}</span></div>
+      <div class="mb-ticks" role="progressbar" aria-label="Metų tikslas" aria-valuenow="${Math.round(t.achievedPct)}" aria-valuemin="0" aria-valuemax="100">${ticks}</div>
+      <div class="mb-progress-labels"><span style="--k:#B5E784">Pasiekta <b>${t.achievedPct.toLocaleString('lt-LT', { maximumFractionDigits: 1 })}%</b></span>
+        <span style="--k:${t.paceGap >= 0 ? '#B5E784' : 'rgba(236,133,124,.6)'}">${t.paceGap >= 0 ? 'Lenkiame tempą' : 'Atsiliekame'} <b>${money(Math.abs(t.paceGap))}</b></span></div>
       <dl class="mb-facts">
         <div><dt>Liko</dt><dd>${money(t.remaining)}</dd></div>
         <div><dt>Reikia per mėnesį</dt><dd>${money(t.requiredMonthly)}</dd></div>
@@ -594,8 +598,8 @@ const body = {
     const busy = all.filter(a => a[2].length);
     const idle = all.filter(a => !a[2].length).map(a => a[1].toLowerCase());
     const link = l => `data-link='${esc(JSON.stringify(l))}'`;
-    return { sub: 'Spustelėkite eilutę, kad išskleistumėte', html: `<div>${busy.map(([, title, rows, render, to, tone]) => `<details class="mb-group ${tone}">
-        <summary><span><b>${title}</b><small>${esc(render(rows[0])[0])}</small></span><strong>${rows.length}</strong></summary>
+    return { sub: 'Spustelėkite eilutę, kad išskleistumėte', html: `<div>${busy.map(([icon, title, rows, render, to, tone]) => `<details class="mb-group ${tone}">
+        <summary><span class="mb-ico"><i data-lucide="${icon}"></i></span><span><b>${title}</b><small>${esc(render(rows[0])[0])}</small></span><strong>${rows.length}</strong></summary>
         ${rows.slice(0, 5).map(r => { const [a, b, l] = render(r); return `<button type="button" class="mb-row" ${link(l || to)}><span class="grow"><span>${esc(a)}</span><small>${esc(b)}</small></span></button>`; }).join('')}
         <button type="button" class="mb-row more" ${link(to)}>${rows.length > 5 ? `Visi ${rows.length} →` : 'Atidaryti →'}</button></details>`).join('') || empty('Šiandien nieko neatidėliotino')}</div>
       ${foot(`${idle.length ? `Tuščia: ${idle.join(', ')}. ` : ''}Klientu laikomas tas, kas pirko, turi sandorį arba gavo atsakymą.${o.otherEmails ? ` Kitų neatsakytų laiškų: ${o.otherEmails}.` : ''}`)}` };
@@ -603,18 +607,22 @@ const body = {
   insights() {
     const rank = { bad: 0, warn: 1, good: 2, info: 3 };
     const [first, ...rest] = home.insights.map((i, n) => ({ ...i, n })).sort((a, b) => rank[a.tone] - rank[b.tone]);
-    const card = (i, cls) => `<button type="button" class="mb-insight ${i.tone} ${cls}" data-insight="${i.n}"><span><b>${esc(i.title)}</b><small>${esc(i.why)}</small></span></button>`;
-    return { sub: 'Taisyklės pagal jūsų duomenis', html: first ? `${card(first, 'first')}<div class="mb-scroll" style="max-height:460px">${rest.map(i => card(i, '')).join('')}</div>` : empty('Šiuo metu dėmesio reikalaujančių dalykų nėra') };
+    const icon = { bad: 'alert-octagon', warn: 'alert-triangle', good: 'check-circle-2', info: 'info' };
+    const card = (i, cls) => `<button type="button" class="mb-insight ${i.tone} ${cls}" data-insight="${i.n}"><span class="mb-ico"><i data-lucide="${icon[i.tone]}"></i></span><span><b>${esc(i.title)}</b><small>${esc(i.why)}</small></span></button>`;
+    return { sub: 'Taisyklės pagal jūsų duomenis', html: first ? `${card(first, 'first')}<div class="mb-scroll">${rest.map(i => card(i, '')).join('')}</div>` : empty('Šiuo metu dėmesio reikalaujančių dalykų nėra') };
   },
   markets() {
     const sold = home.markets.filter(m => m.lastSale).sort((a, b) => b.revenue - a.revenue);
     const idle = home.markets.filter(m => !m.lastSale);
     const growth = m => delta(m.revenue, m.growthPct == null ? null : m.revenue / (1 + m.growthPct / 100));
     return { sub: `Pajamos be PVM · ${ltDate(home.period.from)} – ${ltDate(home.period.to)}`, right: home.store ? '<button type="button" class="mb-chip on" data-store-pick="">Rodyti visas</button>' : '',
-      html: `<div class="mb-scrollx"><table class="mb-markets"><thead><tr><th>Rinka</th><th>Pajamos</th><th class="share">Dalis</th><th>Pokytis</th><th>Užsakymai</th><th>Vidutinis</th><th title="Pajamos be PVM minus medžiagos ir tiesiogiai šiai rinkai priskirtos sąnaudos">Pelnas (įvert.)</th><th>Paskutinis pardavimas</th></tr></thead>
-      <tbody>${sold.map(m => `<tr data-store-pick="${m.id}"${home.store === m.id ? ' class="on"' : ''}><td>${badge(channelCode(m.id))}<button type="button" data-store-pick="${m.id}">${esc(m.name)}</button></td>
-        <td class="rev">${money(m.revenue)}</td><td class="share"><div><i style="width:${m.sharePct * 0.8}%"></i>${m.sharePct.toFixed(0)}%</div></td><td>${growth(m)}</td>
-        <td>${m.orders}</td><td>${m.aov == null ? '—' : money(m.aov)}</td><td>${m.revenue ? money(m.profit) : '—'}</td><td>${m.daysSince ? `prieš ${m.daysSince} d.` : 'šiandien'}</td></tr>`).join('')}</tbody></table></div>
+      html: `<div class="mb-markets">${sold.map(m => `<article class="mb-market${home.store === m.id ? ' on' : ''}" data-store-pick="${m.id}">
+        <button type="button" data-store-pick="${m.id}">${badge(channelCode(m.id))}${esc(m.name)}</button>
+        <div class="big">${money(m.revenue)}</div><div>${growth(m)}</div>
+        <div class="bar"><span><i style="width:${m.sharePct}%"></i></span>${m.sharePct.toFixed(0)}%</div>
+        <dl><div><dt>Užsakymai</dt><dd>${m.orders}</dd></div><div><dt>Vidutinis</dt><dd>${m.aov == null ? '—' : money(m.aov)}</dd></div>
+          <div><dt title="Pajamos be PVM minus medžiagos ir tiesiogiai šiai rinkai priskirtos sąnaudos">Pelnas (įvert.)</dt><dd>${m.revenue ? money(m.profit) : '—'}</dd></div>
+          <div><dt>Pardavimas</dt><dd>${m.daysSince ? `prieš ${m.daysSince} d.` : 'šiandien'}</dd></div></dl></article>`).join('')}</div>
       ${idle.length ? `<div class="mb-idle">${idle.map(m => `<span>${badge(channelCode(m.id))}${esc(m.name)} — pardavimų dar nebuvo</span>`).join('')}</div>` : ''}
       ${foot('Parduotuvės pelnas skaičiuoja tik jai tiesiogiai priskirtas sąnaudas. Bendros išlaidos neskirstomos.')}` };
   },
@@ -753,7 +761,7 @@ function reopenWidgetMenu() {
 }
 
 function onHomeClick(e) {
-  const el = e.target.closest('button, tr, li, input');
+  const el = e.target.closest('button, tr, li, article, input');
   if (!el) return;
   const d = el.dataset;
   if (el.id === 'mb-customize') { const m = document.getElementById('mb-widgets'); renderWidgetMenu(); m.hidden = !m.hidden; return; }

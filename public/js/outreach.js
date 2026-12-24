@@ -17,7 +17,7 @@ const OR = {
 };
 
 const OR_STATUS = {
-  active:       ['rgba(183,215,122,.15)', '#b7d77a'],
+  active:       ['rgba(181, 231, 132,.15)', '#B5E784'],
   warmup:       ['rgba(224,160,48,.18)', '#ffcf6e'],
   paused:       ['rgba(242,118,111,.18)', '#ff9d97'],
   draft:        ['rgba(163,182,171,.14)', '#b9cbc1'],
@@ -26,7 +26,7 @@ const OR_STATUS = {
   pending:      ['rgba(224,160,48,.18)', '#ffcf6e'],
   queued:       ['rgba(43,179,204,.18)', '#7fd8ea'],
   contacted:    ['rgba(43,179,204,.18)', '#7fd8ea'],
-  replied:      ['rgba(183,215,122,.15)', '#b7d77a'],
+  replied:      ['rgba(181, 231, 132,.15)', '#B5E784'],
   bounced:      ['rgba(242,118,111,.18)', '#ff9d97'],
   unsubscribed: ['rgba(154,129,240,.2)', '#c3b3ff'],
   invalid:      ['rgba(163,182,171,.14)', '#b9cbc1'],

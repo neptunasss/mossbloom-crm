@@ -77,3 +77,9 @@ Feedback: pass 2 (gradients, glows, green tint, many cards and icons) looked gen
 - Overview: one summary block with a dominant revenue figure; sections divided by rules, not cards; markets as a table with one line for markets without sales; no sparklines or heading icons.
 - Same neutrals on the other pages and login. Front-end only; calculations and integrations unchanged.
 - Checked locally at 1920×1080 and 1366×768; phone layout not checked. Tests 27/27.
+
+## Redesign, pass 4 — structured cards (2026-12-24) — not deployed
+Feedback: pass 3 was too flat and looked unfinished. Direction: the Cravo reference.
+- Specified surfaces (#0C1011 / #101516 / #141A1C / #1A2224 / #293335), accent #B5E784, 14px radius, soft shadows, no card gradients.
+- Four KPI cards, a secondary metrics strip, revenue panel with fill and light glow, target bar gauge, market cards, work and insight panels; larger sidebar items with a lime active edge.
+- Front-end only. Checked locally at 1440px and 1920px; phone layout not checked. Tests 27/27.
