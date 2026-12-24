@@ -71,7 +71,7 @@ December 2026 has no B2B payment row in PAJAMOS 2026; the December work was paid
 Left: Outreach pages and the sign-in text are still in English; phone layout not checked. Later:
 store pages, inbox, orders/production, B2B pipeline, tasks/calendar, light theme.
 
-## Redesign, pass 3 — restraint (2026-12-24) — not deployed
+## Redesign, pass 3 — restraint (2026-12-24) — deployed
 Feedback: pass 2 (gradients, glows, green tint, many cards and icons) looked generic.
 - Neutral charcoal surfaces, one muted lime accent, weights 300–500, no gradients or glows.
 - Overview: one summary block with a dominant revenue figure; sections divided by rules, not cards; markets as a table with one line for markets without sales; no sparklines or heading icons.
