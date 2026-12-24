@@ -41,7 +41,7 @@ async function folderPaths(client, box) {
 }
 
 /** Large base64 blobs have no place in the database; the mail server keeps the original. */
-const dropEmbeddedData = html => html.replace(/data:[\w.+\/-]+;base64,[A-Za-z0-9+\/=\s]{20000,}/g, '');
+const dropEmbeddedData = html => html.replace(/data:[\w.+\/-]+;base64,[A-Za-z0-9+\/=]+/g, m => (m.length > 20000 ? '' : m));
 
 // ── Parsing ──────────────────────────────────────────────────────────────────
 
