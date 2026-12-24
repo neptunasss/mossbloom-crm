@@ -32,8 +32,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   await checkAuth();
   await Promise.all([loadSyncStatus()]);
   setupListeners();
+  await initShell();
   initDeals();
   initAccounting();
+  initHome();
   loadMailboxes();
   openStartView();
 });
@@ -53,7 +55,7 @@ async function checkAuth() {
 function openStartView() {
   const id = Number(new URLSearchParams(location.search).get('mail') || sessionStorage.getItem('pendingMail'));
   sessionStorage.removeItem('pendingMail');
-  if (!id) return switchView('accounting');
+  if (!id) return switchView('home');
   history.replaceState(null, '', '/');
   switchView('mail');
   loadMailboxes().then(() => openThread(id));
@@ -70,21 +72,25 @@ function switchView(view) {
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.remove('active'));
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
-  const titles    = { orders: 'Orders', deals: 'Sandoriai', accounting: 'Dashboard', products: 'Products', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys',
+  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys',
     mail: 'Laiškai',
-    'or-dashboard': 'Outreach', 'or-campaigns': 'Campaigns', 'or-leads': 'Leads', 'or-inbox': 'Inbox', 'or-mailboxes': 'Mailboxes', 'or-warmup': 'Warmup', 'or-suppressions': 'Suppressions' };
+    'or-dashboard': 'Outreach', 'or-campaigns': 'Kampanijos', 'or-leads': 'Potencialūs klientai', 'or-inbox': 'Outreach atsakymai', 'or-mailboxes': 'Pašto dėžutės', 'or-warmup': 'Warmup', 'or-suppressions': 'Blokavimai' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
   document.getElementById('page-title').textContent = titles[view] || view;
   document.getElementById('page-subtitle').textContent = subtitles[view] || '';
   document.body.classList.toggle('acct-mode', view === 'accounting');
+  document.body.classList.toggle('home-mode', view === 'home');
+  document.querySelectorAll('.mb-home-only').forEach(el => { el.hidden = view !== 'home' || (el.id === 'mb-range' && mbPrefs.period !== 'custom'); });
+  document.getElementById('mb-drawer').hidden = true;
 
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['calculator','production','invoices','clients','inv-create','todos','mail'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','mail'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
+  if (view === 'home')       loadHome();
   if (view === 'orders')     loadOrders();
   if (view === 'deals')      loadDeals();
   if (view === 'accounting') loadAccounting();

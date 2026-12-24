@@ -468,7 +468,7 @@ function renderForecastPanel(forecast, pvm) {
     <div class="forecast-item"><span>Dienos</span><span class="forecast-val">${daysPassed}/${daysInMonth} (${daysPct}%)</span></div>
     <div class="forecast-item"><span>Prognozė</span><span class="forecast-val">${fmtEUR(projected)}</span></div>
     <div class="forecast-item"><span>Metinis tempas</span><span class="forecast-val">${fmtEUR(yearlyPace)}/m.</span></div>
-    <div class="forecast-item"><span>Tikslas (€100k/m.)</span><span class="forecast-val">${fmtEUR(targetMonthly)}/mėn</span></div>
+    <div class="forecast-item"><span>Mėnesio tikslas</span><span class="forecast-val">${fmtEUR(targetMonthly)}/mėn</span></div>
     <div class="forecast-item"><span>Šiais metais</span><span class="forecast-val">${fmtEUR(forecast.yearRevenue)} (${Math.round(forecast.yearRevenue / forecast.annualTarget * 100)}%)</span></div>
     <div class="forecast-item"><span>Skirtumas</span><span class="forecast-val">${gapFmt}</span></div>
     ${reikaLine}

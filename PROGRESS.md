@@ -37,3 +37,24 @@ The sheet is the whole company (MB Sydzei). Only attributed expenses count.
 
 ## Next
 Confirm the assumptions above, then the visual redesign.
+
+## Redesign, phase 1: shell and main dashboard (2026-12-24) — awaiting owner review, not deployed
+
+Done:
+- Design system `public/css/theme.css` (dark forest/lime, Geist, tabular numerals). Shell in `public/js/shell.js`:
+  grouped collapsible sidebar, Ctrl+K palette, notifications, period and store filters. Preferences are
+  stored in `settings.ui_prefs` (no migration).
+- Dashboard `public/js/home.js` + `GET /api/dashboard` (`server/services/dashboard.js`), all from the ledger.
+  ECharts, topojson and world-atlas load from jsDelivr.
+- The old "Dashboard" page is now "Apskaita". Its yearly target comes from the same setting.
+
+Findings:
+- "Zero revenue / zero orders" is real data: the last paid Mossbloom sale is 2026-11-30. December sheet
+  income is other businesses only. The dashboard now says so and defaults to "this year".
+- bloom.lt orders from 2026 record no country in WooCommerce, so the map shows them as unknown.
+- No B2B records for 2025, so there is no seasonal forecast and year-on-year comparisons are incomplete.
+- Most inbound mail without a reply is not from customers; the dashboard counts only known contacts.
+
+Not rolled out yet (wait for design approval): every other page is still in the old light style and
+partly in English. Later: analytics, store pages, inbox, orders/production, B2B pipeline, tasks/calendar,
+light theme.

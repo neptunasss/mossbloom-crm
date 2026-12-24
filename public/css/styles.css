@@ -60,7 +60,7 @@ html, body { overflow-x: hidden; scrollbar-width: none; }
 ::-webkit-scrollbar { display: none; }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -71,7 +71,7 @@ body {
 /* Editorial serif for big KPI numbers */
 .acct-stat-value,
 .sell-price {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Geist', system-ui, sans-serif;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -2372,7 +2372,7 @@ svg.lucide { display: block; }
   gap: 2px;
 }
 .today-stat-val {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Geist', system-ui, sans-serif;
   font-size: 1.8rem;
   font-weight: 700;
   color: var(--text);
@@ -2493,7 +2493,7 @@ svg.lucide { display: block; }
   font-weight: 600;
 }
 .prod-stat-value {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Geist', system-ui, sans-serif;
   font-size: 1.7rem;
   font-weight: 700;
   color: var(--text);
@@ -2635,7 +2635,7 @@ svg.lucide { display: block; }
 }
 .prod-cost-item   { display: flex; flex-direction: column; gap: 2px; }
 .prod-cost-lbl    { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-.prod-cost-val    { font-size: 15px; font-weight: 600; font-family: 'Cormorant Garamond', Georgia, serif; }
+.prod-cost-val    { font-size: 15px; font-weight: 600; font-family: 'Geist', system-ui, sans-serif; }
 .prod-cost-divider { color: var(--text-muted); font-size: 16px; font-weight: 300; }
 
 .prod-margin-visual {
@@ -2786,7 +2786,7 @@ svg.lucide { display: block; }
 .kain-result-val {
   font-size: 15px;
   font-weight: 600;
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Geist', system-ui, sans-serif;
   color: var(--text);
 }
 .kain-result-divider {
@@ -3771,7 +3771,7 @@ details[open] .todo-completed-summary::before { content: '▼  '; }
 .or-dh-card .or-card-head h3 { font-size: 15px; word-break: break-all; }
 .or-dh-stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .or-dh-stat { background: var(--bg); border-radius: 10px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.or-dh-stat span { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+.or-dh-stat span { font-family: 'Geist', system-ui, sans-serif; font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
 .or-dh-stat label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .or-dh-stat.is-warn span { color: #b25f00; }
 .or-dh-stat.is-bad span { color: #cc2f26; }

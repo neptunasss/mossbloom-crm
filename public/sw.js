@@ -1,7 +1,10 @@
-const CACHE = 'mossbloom-v3';
+const CACHE = 'mossbloom-v4';
 const PRECACHE = [
   '/',
   '/css/styles.css',
+  '/css/theme.css',
+  '/js/shell.js',
+  '/js/home.js',
   '/js/app.js',
   '/js/production.js',
   '/manifest.json',
