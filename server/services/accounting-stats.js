@@ -166,7 +166,10 @@ function buildForecast(db, rate) {
   const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const daysPassed = d.getDate();
   const projected = (month.incomeEUR / daysPassed) * daysInMonth;
-  const targetMonthly = ANNUAL_TARGET / 12;
+  // the same yearly target the dashboard uses
+  let annualTarget = ANNUAL_TARGET;
+  try { annualTarget = Number(JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'ui_prefs'").get()?.value || '{}').targets?.[now.slice(0, 4)]) || ANNUAL_TARGET; } catch {}
+  const targetMonthly = annualTarget / 12;
   const gapToTarget = projected - targetMonthly;
   let action = 'Tikslas pasiektas!';
   if (gapToTarget < -3000) action = 'Reikia didelio B2B užsakymo';
@@ -177,7 +180,7 @@ function buildForecast(db, rate) {
     revenueNow: month.incomeEUR, daysPassed, daysInMonth,
     daysPct: Math.round((daysPassed / daysInMonth) * 100),
     projected, yearlyPace: projected * 12, targetMonthly, gapToTarget, action,
-    annualTarget: ANNUAL_TARGET, yearRevenue: year.incomeEUR,
+    annualTarget, yearRevenue: year.incomeEUR,
   };
 }
 
