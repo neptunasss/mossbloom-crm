@@ -159,7 +159,7 @@ function renderThread() {
         </div>
         <div class="mail-to">Kam: ${esc(m.to_list.map(a => a.email).join(', '))}${m.cc_list.length ? ` · Kopija: ${esc(m.cc_list.map(a => a.email).join(', '))}` : ''}</div>
         ${m.body_html ? mailFrame(m.body_html) : `<pre class="mail-text">${esc(m.body_text)}</pre>`}
-        ${m.attachments.filter(a => !a.inline).map(a => `<a class="mail-chip" href="/api/inbox/messages/${m.id}/attachments/${a.index}">📎 ${esc(a.name)} (${Math.ceil(a.size / 1024)} KB)</a>`).join(' ')}
+        ${m.attachments.filter(a => !a.inline || a.size > 20000).map(a => `<a class="mail-chip" href="/api/inbox/messages/${m.id}/attachments/${a.index}">📎 ${esc(a.name)} (${Math.ceil(a.size / 1024)} KB)</a>`).join(' ')}
       </div>`).join('')}`;
 }
 

@@ -40,6 +40,9 @@ async function folderPaths(client, box) {
   };
 }
 
+/** Large base64 blobs have no place in the database; the mail server keeps the original. */
+const dropEmbeddedData = html => html.replace(/data:[\w.+\/-]+;base64,[A-Za-z0-9+\/=\s]{20000,}/g, '');
+
 // ── Parsing ──────────────────────────────────────────────────────────────────
 
 const addressList = a => (a?.value || []).flatMap(v => v.group || [v])
@@ -67,7 +70,8 @@ function classify(mail, from, subject) {
 }
 
 async function parseMessage(source) {
-  const mail = await simpleParser(source);
+  // skipImageLinks: otherwise every embedded picture is copied into the HTML as base64 text
+  const mail = await simpleParser(source, { skipImageLinks: true });
   const from = addressList(mail.from)[0] || { name: '', email: '' };
   const subject = mail.subject || '';
   const text = mail.text || stripHtml(mail.html);
@@ -85,7 +89,7 @@ async function parseMessage(source) {
     in_reply_to: mail.inReplyTo || '',
     refs: [].concat(mail.references || []).join(' '),
     body_text: text,
-    body_html: mail.html || '',
+    body_html: dropEmbeddedData(mail.html || ''),
     snippet: text.replace(/^>.*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 200),
     attachments: JSON.stringify((mail.attachments || []).map((a, i) => ({
       index: i, name: a.filename || `priedas-${i + 1}`, type: a.contentType, size: a.size, inline: !!a.related,

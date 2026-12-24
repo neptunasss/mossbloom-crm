@@ -148,3 +148,15 @@ test('a second incoming folder is imported quietly at first, then notifies', asy
   await inbox.move(db.prepare("SELECT * FROM inbox_messages WHERE subject = 'Nouveau'").all(), 'archive');
   assert.equal(folders['INBOX.Extra'].length, 1);
 });
+
+test('embedded pictures are not stored inside the message body', async () => {
+  const picture = Buffer.alloc(100000, 7);
+  await deliver('INBOX', {
+    from: 'img@b.fr', subject: 'Photo', html: '<p>hi</p><img src="cid:p1"><img src="data:image/png;base64,' + picture.toString('base64') + '">',
+    attachments: [{ filename: 'p.png', content: picture, cid: 'p1' }],
+  });
+  await sync();
+  const m = db.prepare("SELECT * FROM inbox_messages WHERE subject = 'Photo'").get();
+  assert.ok(m.body_html.length < 500, String(m.body_html.length));
+  assert.equal(JSON.parse(m.attachments)[0].name, 'p.png');
+});
