@@ -27,6 +27,11 @@ test('cards, chart, markets, waterfall and map agree', async () => {
   const steps = d.waterfall.filter(w => !w.total).reduce((s, w) => s + w.value, 0);
   near(d.waterfall[0].value + steps, d.waterfall.at(-1).value);
   assert.equal(d.countries.list[0].code, 'LT');
+  // B2B (net 1000) joins the bloom.lt order (net 100) in Lithuania
+  near(d.countries.list.find(c => c.code === 'LT').revenue, 1100);
+  assert.equal(d.quality.count, 0);
+  assert.equal(d.history.length, 24);
+  assert.equal(d.customers.projects.length, 1);
 });
 
 test('a store filter keeps only its own sales and costs', async () => {

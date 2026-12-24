@@ -7,6 +7,7 @@ const ledger = require('./ledger');
 const margins = require('./margins');
 const { fold } = require('./classification');
 const { today, resolvePeriod, previousPeriod } = require('./accounting-stats');
+const analytics = require('./dashboard-analytics');
 
 const CHANNELS = [...ledger.STORES.map(s => ({ id: s.id, name: s.name, country: s.label })), { id: 'b2b', name: 'B2B', country: null }];
 const DEFAULT_TARGET = 100000;
@@ -102,7 +103,10 @@ function markets(all, from, to, prev, now) {
   });
 }
 
-/** Order destinations recorded by WooCommerce. B2B and empty addresses are "unknown". */
+/**
+ * Order destinations recorded by WooCommerce. bloom.lt records no country and every
+ * B2B customer is Lithuanian (owner's rule), so both count as LT.
+ */
 function countries(db, rows) {
   const dest = new Map();
   for (const o of db.prepare('SELECT store_id, order_id, data FROM orders_cache').all()) {
@@ -116,7 +120,7 @@ function countries(db, rows) {
   let unknown = 0;
   let unknownOrders = 0;
   for (const r of rows.filter(sale)) {
-    const code = dest.get(r.id);
+    const code = dest.get(r.id) || (r.storeKey === 'bloom_lt' || r.storeKey === 'b2b' ? 'LT' : '');
     if (!code) { unknown += r.netEUR; if (r.isOrder) unknownOrders++; continue; }
     by[code] ||= { code, revenue: 0, orders: 0 };
     by[code].revenue += r.netEUR;
@@ -342,6 +346,12 @@ async function build(db, query) {
     target: goal,
     waterfall: waterfall(cur, rows.filter(r => r.type === 'expense' && !r.duplicate)),
     expenses: exp,
+    quality: analytics.quality(rows),
+    unclassified: analytics.unclassifiedItems(mine),
+    history: analytics.monthly(mine, now, margins.globalMargin(db)),
+    rolling: analytics.rolling(mine, now),
+    customers: analytics.customers(db, rows),
+    heatmap: daily(mine, analytics.iso(analytics.day(now) - 364), now).map(d => [d.d, Math.round(d.net * 100) / 100]),
     operations: ops,
     insights: insights({ now, mk, cur, prev: old, exp, ops, goal, lastSale, monthSales }),
     unallocated: store ? sum(all.filter(between(from, to)).filter(r => r.type === 'expense' && !r.storeKey), 'mbEUR') : 0,

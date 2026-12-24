@@ -5,7 +5,7 @@ const db = require('../database');
 const dashboard = require('../services/dashboard');
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const PREF_KEYS = ['period', 'from', 'to', 'store', 'hidden', 'order', 'collapsed', 'targets', 'basis', 'sidebar'];
+const PREF_KEYS = ['period', 'from', 'to', 'store', 'hidden', 'order', 'collapsed', 'targets', 'basis', 'sidebar', 'tab'];
 
 // GET /api/dashboard?period=&from=&to=&store=
 router.get('/', requireAuth, async (req, res) => {
