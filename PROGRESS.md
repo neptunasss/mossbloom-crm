@@ -10,17 +10,25 @@
 
 Tests: `npm test` (mail server and Telegram are faked).
 
+## Financial reporting (2026-12-24)
+The sheet is the whole company (MB Sydzei). Only attributed expenses count.
+- `server/services/classification.js`: manual choice > rule > default. Defaults: SAMANOS, RĖMAI, KLIJAI = materials; ALGA (not "ALGA SAU") and SODRA = operating; LEMODUS = other business; everything else unclassified.
+- Sheet column D is `SF` = invoice received (not payment or VAT status).
+- Estimated profit = revenue without VAT × margin (65%, per product/order override) − attributed operating expenses. Cash flow = received − attributed payments.
+- Manual expenses duplicating a sheet row (same date and amount) are not counted.
+- Operating expenses are taken as paid; input VAT is not deducted (not recorded).
+
 ## Database migrations (`server/migrations.js`, backup `backups/pre-migration-*.db` first)
-001 job_runs · 002 b2b_orders canonical (old entries adopted, kept) · 003 sheet-mirror columns · 004 inbox tables · 005 todo links
+001 job_runs · 002 b2b_orders canonical (old entries adopted, kept) · 003 sheet-mirror columns · 004 inbox tables · 005 todo links · 006 expense classification, rules, margin overrides
 
 ## Rules in the figures
 - Received = WooCommerce completed/processing minus refunds, B2B rows in the sheet, won deals not already in the sheet, manual income. On-hold/pending and unpaid CRM B2B orders are shown as outstanding, not revenue.
 - VAT: WooCommerce order tax when recorded, otherwise 21% included; B2B 21% included (editable per order with `vat_rate`).
-- Net profit = revenue without VAT − expenses (PVM payments to the state are not counted as an expense).
 
 ## Waiting on the owner
 - Stop the Hostinger filter moving bloom.lt mail to `INBOX.Notifications` if unwanted (the CRM reads that folder meanwhile).
-- Confirm: B2B/export VAT (e.g. Danish B2B may be 0%); whether expenses for PROMILESS / LEMODUS / other brands belong in Mossbloom profit (their sales are not counted); whether `KITA` transfers are real expenses; Facebook ads → bloom.lt and Google ads → mossbloom.dk allocation.
+- Confirm B2B/export VAT (e.g. Danish B2B may be 0%).
+- Classify the unclassified expenses (Apskaita → Išlaidų priskyrimas): ads, shipping, fuel, services, VMI, PVM, KITA.
 
 ## Not done / limits
 - All five stores, mailboxes and Telegram are configured (2026-12-23).

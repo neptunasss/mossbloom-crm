@@ -17,16 +17,16 @@ test('refunds, unpaid, cancelled, currencies, deals and VAT payments', () => {
   order('mossbloom_de', 5, 'on-hold', 50, 'EUR');
   db.prepare("INSERT INTO b2b_orders (customer_name, amount, order_date, status) VALUES ('a', 1210, '2026-05-02', 'paid'), ('b', 500, '2026-05-03', 'pending')").run();
   db.prepare("INSERT INTO custom_deals (customer_name, description, amount, status, deal_date) VALUES ('a','same money',1210,'won','2026-05-01')").run();
-  db.prepare("INSERT INTO accounting_entries (type, source, description, amount, entry_date, category) VALUES ('expense','manual','RĖMAI',100,'2026-05-04','Žaliavos'), ('expense','manual','PVM',200,'2026-05-15','Mokesčiai'), ('income','woocommerce','stale copy',5000,'2026-05-10','Pardavimai')").run();
+  db.prepare("INSERT INTO accounting_entries (type, source, description, amount, entry_date, category, biz, cost_kind) VALUES ('expense','manual','Hostinger',100,'2026-05-04','Paslaugos','mossbloom',NULL), ('expense','manual','PVM',200,'2026-05-15','Mokesčiai',NULL,'vat'), ('income','woocommerce','stale copy',5000,'2026-05-10','Pardavimai',NULL,NULL)").run();
 
   const t = ledger.summarize(ledger.getRows(db, 7.46, '2026-05-01', '2026-05-31'));
   assert.equal(Math.round(t.incomeEUR), 121 + 100 + 60 + 1210);
   assert.equal(t.orderCount, 4);
   assert.equal(t.outstandingEUR, 550);
-  assert.equal(t.expensesEUR, 100);
+  assert.equal(t.opexEUR, 100);
   assert.equal(t.vatPaidEUR, 200);
   assert.ok(Math.abs(t.netIncomeEUR - (t.incomeEUR - t.vatEUR)) < 1e-9);
-  assert.ok(Math.abs(t.profitEUR - (t.netIncomeEUR - 100)) < 1e-9);
+  assert.ok(Math.abs(t.profitEUR - (t.netIncomeEUR * 0.65 - 100)) < 1e-9);
 });
 
 test('store table adds up to the dashboard', async () => {

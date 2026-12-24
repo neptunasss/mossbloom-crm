@@ -383,6 +383,23 @@
           </div>
         </div>
 
+        <div class="acct-period-row">
+          <div class="acct-period-btns">
+            <button type="button" class="acct-period-btn active" data-acct-mode="estimate">Prognozuojamas pelningumas</button>
+            <button type="button" class="acct-period-btn" data-acct-mode="cash">Faktinis pinigų srautas</button>
+          </div>
+          <select id="acct-store-filter" class="acct-filter-select" style="width:auto;align-self:flex-start">
+              <option value="">Visos parduotuvės</option>
+              <option value="bloom_lt">bloom.lt</option>
+              <option value="mossbloom_dk">mossbloom.dk</option>
+              <option value="mossbloom_de">mossbloom.de</option>
+              <option value="mossbloom_nl">mossbloom.nl</option>
+              <option value="mossbloom_fr">mossbloom.fr</option>
+              <option value="b2b">B2B</option>
+            </select>
+        </div>
+        <div class="acct-panel-sub" id="acct-mode-note"></div>
+
         <div id="acct-loading" class="acct-loading" hidden><div class="acct-loading-bar"></div></div>
 
         <div class="acct-stats-wrapper">
@@ -457,6 +474,55 @@
           </div>
         </div>
 
+        <div class="acct-panel" id="acct-review-panel">
+          <div class="acct-panel-head">
+            <h3 class="acct-panel-title">Išlaidų priskyrimas</h3>
+            <span class="acct-panel-sub" id="exp-count"></span>
+          </div>
+          <div class="acct-tx-filters">
+            <select id="exp-view" class="acct-filter-select"></select>
+            <label class="acct-panel-sub"><input type="checkbox" id="exp-all-time"> Visas laikotarpis</label>
+          </div>
+          <div class="acct-tx-filters">
+            <span class="acct-panel-sub" id="exp-selected"></span>
+            <select id="exp-biz" class="acct-filter-select"></select>
+            <input type="number" id="exp-share" class="acct-date-input" min="0" max="100" value="50" title="Mossbloom dalis % (tik bendroms išlaidoms)">
+            <select id="exp-kind" class="acct-filter-select"></select>
+            <button type="button" class="acct-btn acct-btn-primary" onclick="classifySelected()">Priskirti pažymėtas</button>
+            <button type="button" class="acct-btn acct-btn-ghost" onclick="classifySelected(true)">Grąžinti į automatinį</button>
+          </div>
+          <div class="acct-table-scroll" style="max-height:420px;overflow-y:auto">
+            <table class="acct-table">
+              <thead><tr><th><input type="checkbox" id="exp-check-all" title="Pažymėti visas"></th><th>Data</th><th>Išlaida</th><th>Priskyrimas</th><th class="num">Suma</th></tr></thead>
+              <tbody id="exp-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="acct-panel-head"><h3 class="acct-panel-title">Taisyklės</h3><span class="acct-panel-sub">Rankinis priskyrimas visada viršesnis</span></div>
+          <div class="acct-tx-filters">
+            <select id="rule-category" class="acct-filter-select"></select>
+            <input type="text" id="rule-text" class="acct-date-input" placeholder="Aprašymas ar tiekėjas, pvz. KLIJAI">
+            <input type="date" id="rule-from" class="acct-date-input" title="Nuo">
+            <input type="date" id="rule-to" class="acct-date-input" title="Iki">
+            <select id="rule-biz" class="acct-filter-select"></select>
+            <input type="number" id="rule-share" class="acct-date-input" min="0" max="100" value="50" title="Mossbloom dalis % (tik bendroms išlaidoms)">
+            <button type="button" class="acct-btn acct-btn-primary" onclick="saveRule()">Pridėti taisyklę</button>
+          </div>
+          <div id="rule-list"></div>
+
+          <div class="acct-panel-head"><h3 class="acct-panel-title">Bendroji marža</h3><span class="acct-panel-sub">Užsakymo maržą keiskite sandorių sąraše mygtuku %</span></div>
+          <div class="acct-tx-filters">
+            <span class="acct-panel-sub">Numatytoji, %</span>
+            <input type="number" id="margin-global" class="acct-date-input" min="0" max="100">
+            <button type="button" class="acct-btn acct-btn-ghost" onclick="saveMargin('global', null, document.getElementById('margin-global').value)">Išsaugoti</button>
+          </div>
+          <div class="acct-tx-filters">
+            <select id="margin-product" class="acct-filter-select"></select>
+            <input type="number" id="margin-product-value" class="acct-date-input" min="0" max="100" placeholder="Marža %">
+            <button type="button" class="acct-btn acct-btn-ghost" onclick="saveMargin('product', document.getElementById('margin-product').value, document.getElementById('margin-product-value').value)">Nustatyti produktui</button>
+          </div>
+        </div>
+
         <button class="acct-toggle-tx-btn" id="acct-toggle-tx-btn" onclick="toggleTransactions()">Rodyti sandorius ↓</button>
 
         <div class="acct-panel acct-tx-panel" id="acct-tx-panel" hidden>
@@ -484,15 +550,6 @@
               <option>Transportas</option>
               <option>Komisiniai</option>
               <option>Kita</option>
-            </select>
-            <select id="acct-store-filter" class="acct-filter-select">
-              <option value="">Visos parduotuvės</option>
-              <option value="bloom_lt">bloom.lt</option>
-              <option value="mossbloom_dk">mossbloom.dk</option>
-              <option value="mossbloom_de">mossbloom.de</option>
-              <option value="mossbloom_nl">mossbloom.nl</option>
-              <option value="mossbloom_fr">mossbloom.fr</option>
-              <option value="b2b">B2B</option>
             </select>
           </div>
           <div class="acct-table-scroll">
@@ -1673,6 +1730,7 @@
 <script src="/js/stores.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/deals.js"></script>
+<script src="/js/expenses.js"></script>
 <script src="/js/accounting.js"></script>
 <script src="/js/calculator.js"></script>
 <script src="/js/production.js"></script>

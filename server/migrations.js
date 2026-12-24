@@ -100,6 +100,24 @@ const MIGRATIONS = [
     ALTER TABLE todos ADD COLUMN reminded_at TEXT;
     ALTER TABLE todos ADD COLUMN overdue_reminded_at TEXT;
   `)],
+
+  // biz / biz_share / cost_kind hold manual choices only; sheet syncs never touch them
+  ['006_expense_classification', db => db.exec(`
+    ALTER TABLE accounting_entries ADD COLUMN biz TEXT;
+    ALTER TABLE accounting_entries ADD COLUMN biz_share REAL;
+    ALTER TABLE accounting_entries ADD COLUMN cost_kind TEXT;
+    UPDATE accounting_entries SET biz = store_id WHERE type = 'expense' AND COALESCE(store_id, '') != '';
+    CREATE TABLE expense_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT DEFAULT '', text TEXT DEFAULT '', date_from TEXT DEFAULT '', date_to TEXT DEFAULT '',
+      biz TEXT NOT NULL, share_pct REAL, cost_kind TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE margin_overrides (
+      scope TEXT NOT NULL, key TEXT NOT NULL, margin_pct REAL NOT NULL,
+      PRIMARY KEY (scope, key)
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

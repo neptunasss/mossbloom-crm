@@ -2,6 +2,7 @@
 
 const fx = require('./fx');
 const ledger = require('./ledger');
+const margins = require('./margins');
 
 const { STORES } = ledger;
 const STORE_NAME = Object.fromEntries(STORES.map(s => [s.id, s.name]));
@@ -91,12 +92,15 @@ function monthKeys(count) {
   });
 }
 
-function buildChartMonths(db, rate) {
+function buildChartMonths(db, rate, storeId) {
   return monthKeys(12).map(({ month, from, to }) => {
-    const rows = ledger.getRows(db, rate, from, to);
+    const rows = ledger.getRows(db, rate, from, to).filter(r => matchesStoreFilter(r, storeId));
     const t = ledger.summarize(rows);
     const stores = Object.fromEntries(ledger.SALES_KEYS.map(id => [id, sum(paidSales(rows, id))]));
-    return { month, incomeEUR: t.incomeEUR, expensesEUR: t.expensesEUR, profitEUR: t.profitEUR, stores };
+    return {
+      month, incomeEUR: t.netIncomeEUR, expensesEUR: t.cogsEUR + t.opexEUR, profitEUR: t.profitEUR,
+      cashInEUR: t.cashInEUR, cashOutEUR: t.cashOutEUR, cashFlowEUR: t.cashFlowEUR, stores,
+    };
   });
 }
 
@@ -119,51 +123,38 @@ function buildStoreBreakdown(rows, prevRows) {
 }
 
 /**
- * Per store: net revenue minus (expenses assigned to the store, its ad channel,
- * and a revenue-weighted share of raw materials). Other overheads are not split.
+ * Per store, only what is actually attributed to it. Shared production costs are
+ * never split by percentage: they stay on their own "Mossbloom" line.
  */
 function buildStoreProfitBreakdown(rows) {
-  const expenses = rows.filter(r => r.type === 'expense' && !r.isVatPayment);
-  const unassigned = expenses.filter(e => !e.storeKey);
-  const materials = sum(unassigned.filter(e => e.category === 'Žaliavos'));
-  const ads = word => sum(unassigned.filter(e => e.category === 'Reklama' && (e.description || '').toUpperCase().includes(word)));
-  const directAds = { bloom_lt: ads('FACEBOOK'), mossbloom_dk: ads('GOOGLE') };
-  const totalNet = sum(paidSales(rows), 'netEUR');
-
-  const out = STORE_ROWS.map(({ id, name }) => {
-    const sales = paidSales(rows, id);
-    const revenueEUR = sum(sales);
-    const net = sum(sales, 'netEUR');
-    const costsEUR = sum(expenses.filter(e => e.storeKey === id)) + (directAds[id] || 0)
-      + (totalNet > 0 ? (net / totalNet) * materials : 0);
+  const line = (id, name, list) => {
+    const t = ledger.summarize(list);
     return {
-      id, name, orders: sales.filter(r => r.isOrder).length, revenueEUR, netRevenueEUR: net, costsEUR,
-      profitEUR: net - costsEUR, marginPct: net > 0 ? ((net - costsEUR) / net) * 100 : 0,
+      id, name, orders: t.orderCount,
+      revenueEUR: t.netIncomeEUR, costsEUR: t.cogsEUR + t.opexEUR, profitEUR: t.profitEUR, marginPct: t.profitMarginPct,
+      cashInEUR: t.cashInEUR, cashOutEUR: t.cashOutEUR, cashFlowEUR: t.cashFlowEUR,
     };
-  });
-  // Overheads not split between stores, so TOTAL profit equals the dashboard's net profit
-  const overhead = sum(expenses) - out.reduce((s, r) => s + r.costsEUR, 0);
-  if (Math.abs(overhead) >= 0.005) {
-    out.push({ id: 'overhead', name: 'Nepriskirtos išlaidos', orders: 0, revenueEUR: 0, netRevenueEUR: 0, costsEUR: overhead, profitEUR: -overhead, marginPct: 0 });
-  }
-  const t = key => out.reduce((s, r) => s + r[key], 0);
-  out.push({
-    id: 'total', name: 'TOTAL', orders: t('orders'), revenueEUR: t('revenueEUR'), netRevenueEUR: t('netRevenueEUR'),
-    costsEUR: t('costsEUR'), profitEUR: t('profitEUR'),
-    marginPct: t('netRevenueEUR') > 0 ? (t('profitEUR') / t('netRevenueEUR')) * 100 : 0,
-  });
+  };
+  const out = STORE_ROWS.map(({ id, name }) => line(id, name, rows.filter(r => r.storeKey === id)));
+  const rest = rows.filter(r => !STORE_ROWS.some(s => s.id === r.storeKey));
+  const other = line('overhead', 'Mossbloom — nepriskirta parduotuvei', rest);
+  if (other.revenueEUR || other.costsEUR || other.cashOutEUR) out.push(other);
+  out.push(line('total', 'IŠ VISO', rows));
   return out;
 }
 
 function expensesByCategory(rows) {
-  const byCategory = {};
-  let total = 0;
-  for (const r of rows) {
-    if (r.type !== 'expense' || r.isVatPayment) continue;
-    byCategory[r.category || 'Kita'] = (byCategory[r.category || 'Kita'] || 0) + r.amountEUR;
-    total += r.amountEUR;
-  }
-  return { byCategory, total };
+  const make = pick => {
+    const byCategory = {};
+    let total = 0;
+    for (const r of rows) {
+      if (r.type !== 'expense' || !pick(r) || !r.mbEUR) continue;
+      byCategory[r.category || 'Kita'] = (byCategory[r.category || 'Kita'] || 0) + r.mbEUR;
+      total += r.mbEUR;
+    }
+    return { byCategory, total };
+  };
+  return { estimated: make(r => r.costKind === 'operating'), cash: make(() => true) };
 }
 
 function buildForecast(db, rate) {
@@ -196,27 +187,38 @@ async function buildDashboard(db, query) {
   const rate = await fx.getDkkPerEur();
   const period = resolvePeriod(query);
   const prev = previousPeriod(period.from, period.to, period.preset);
-  const rows = ledger.getRows(db, rate, period.from, period.to);
-  const prevRows = ledger.getRows(db, rate, prev.from, prev.to);
+  const allRows = ledger.getRows(db, rate, period.from, period.to);
+  const allPrev = ledger.getRows(db, rate, prev.from, prev.to);
+  // one store: its own sales and the expenses attributed directly to it
+  const rows = allRows.filter(r => matchesStoreFilter(r, query.store_id));
+  const prevRows = allPrev.filter(r => matchesStoreFilter(r, query.store_id));
   const cur = ledger.summarize(rows);
   const old = ledger.summarize(prevRows);
-  const gross = (list, t) => t.netIncomeEUR - sum(list.filter(e => e.type === 'expense' && e.category === 'Žaliavos'));
+  const block = key => statBlock(cur[key], old[key]);
+  const all = ledger.summarize(allRows);
 
   const forecast = buildForecast(db, rate);
   const nextMonth = (parseDate(today()).getMonth() + 1) % 12;
 
   const stats = {
-    income: statBlock(cur.incomeEUR, old.incomeEUR),
-    netIncome: statBlock(cur.netIncomeEUR, old.netIncomeEUR),
-    vat: statBlock(cur.vatEUR, old.vatEUR),
-    grossProfit: statBlock(gross(rows, cur), gross(prevRows, old)),
-    expenses: statBlock(cur.expensesEUR, old.expensesEUR),
-    profit: statBlock(cur.profitEUR, old.profitEUR),
-    profitMargin: statBlock(cur.profitMarginPct, old.profitMarginPct),
-    orderCount: statBlock(cur.orderCount, old.orderCount),
-    avgOrder: statBlock(cur.avgOrderEUR, old.avgOrderEUR),
-    roi: statBlock(cur.roiPct, old.roiPct),
-    outstanding: statBlock(cur.outstandingEUR, old.outstandingEUR),
+    income: block('incomeEUR'),
+    netIncome: block('netIncomeEUR'),
+    vat: block('vatEUR'),
+    cogs: block('cogsEUR'),
+    grossProfit: block('grossProfitEUR'),
+    opex: block('opexEUR'),
+    profit: block('profitEUR'),
+    profitMargin: block('profitMarginPct'),
+    cashIn: block('cashInEUR'),
+    cashOut: block('cashOutEUR'),
+    cashFlow: block('cashFlowEUR'),
+    materialsPaid: block('materialsPaidEUR'),
+    vatPaid: block('vatPaidEUR'),
+    unclassified: { ...block('unclassifiedEUR'), count: cur.unclassifiedCount },
+    orderCount: block('orderCount'),
+    avgOrder: block('avgOrderEUR'),
+    roi: block('roiPct'),
+    outstanding: block('outstandingEUR'),
     // VAT on this month's sales; input VAT on purchases is not recorded
     pvm: {
       surinktinas: forecast.month.vatEUR,
@@ -229,7 +231,7 @@ async function buildDashboard(db, query) {
   delete forecast.month;
 
   const { type, category, store_id } = query;
-  let entries = rows;
+  let entries = allRows;
   if (type) entries = entries.filter(e => e.type === type);
   if (category) entries = entries.filter(e => e.category === category);
   if (store_id) entries = entries.filter(e => matchesStoreFilter(e, store_id));
@@ -267,9 +269,12 @@ async function buildDashboard(db, query) {
     previousPeriod: prev,
     stats,
     forecast,
-    chart: { months: buildChartMonths(db, rate) },
-    stores: buildStoreBreakdown(rows, prevRows),
-    storeProfit: buildStoreProfitBreakdown(rows),
+    chart: { months: buildChartMonths(db, rate, query.store_id) },
+    stores: buildStoreBreakdown(allRows, allPrev),
+    storeProfit: buildStoreProfitBreakdown(allRows),
+    marginPct: margins.globalMargin(db),
+    // shown when one store is selected, so shared costs are not forgotten
+    unallocatedEUR: query.store_id ? all.cashOutEUR - ledger.summarize(allRows.filter(r => r.storeKey)).cashOutEUR : 0,
     expensesByCategory: expensesByCategory(rows),
     entries,
     total: entries.length,

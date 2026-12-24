@@ -13,16 +13,34 @@ const SOURCE_BADGE = {
 
 const CHART_MONTHS = ['Sau','Vas','Kov','Bal','Geg','Bir','Lie','Rgp','Rgs','Spa','Lap','Gru'];
 
-const STAT_CARDS = [
-  { key: 'income',       label: 'Pajamos',         cls: 'income',  fmt: 'eur', isXl: true },
-  { key: 'profit',       label: 'Grynasis pelnas', cls: 'profit',  fmt: 'eur', signed: true, isXl: true },
-  { key: 'roi',          label: 'ROI',             cls: 'neutral', fmt: 'pct', isRoi: true },
-  { key: 'orderCount',   label: 'Užsakymai',       cls: 'neutral', fmt: 'int' },
-  { key: 'avgOrder',     label: 'Vid. užsakymas',  cls: 'neutral', fmt: 'eur' },
-  { key: 'profitMargin', label: 'Pelno marža',     cls: 'neutral', fmt: 'pct' },
-  { key: 'pvm',          label: 'PVM mokėti',      cls: 'neutral', fmt: 'eur', isPvm: true },
-];
+// Two reporting modes over the same data
+const STAT_CARDS = {
+  estimate: [
+    { key: 'netIncome',    label: 'Pajamos be PVM',                 cls: 'income',  fmt: 'eur', isXl: true },
+    { key: 'profit',       label: 'Prognozuojamas veiklos pelnas',  cls: 'profit',  fmt: 'eur', isXl: true },
+    { key: 'income',       label: 'Pardavimai su PVM',              cls: 'neutral', fmt: 'eur' },
+    { key: 'cogs',         label: 'Prognozuojama savikaina',        cls: 'neutral', fmt: 'eur', down: true },
+    { key: 'grossProfit',  label: 'Bendrasis pelnas',               cls: 'neutral', fmt: 'eur' },
+    { key: 'opex',         label: 'Veiklos sąnaudos',               cls: 'neutral', fmt: 'eur', down: true },
+    { key: 'profitMargin', label: 'Pelno marža',                    cls: 'neutral', fmt: 'pct' },
+    { key: 'unclassified', label: 'Neklasifikuotos išlaidos',       cls: 'expense', fmt: 'eur', down: true },
+    { key: 'pvm',          label: 'PVM',                            isPvm: true },
+    { key: 'orderCount',   label: 'Užsakymai',                      cls: 'neutral', fmt: 'int' },
+    { key: 'avgOrder',     label: 'Vid. užsakymas',                 cls: 'neutral', fmt: 'eur' },
+  ],
+  cash: [
+    { key: 'cashIn',        label: 'Gautos įplaukos (su PVM)',      cls: 'income',  fmt: 'eur', isXl: true },
+    { key: 'cashFlow',      label: 'Pinigų srautas',                cls: 'profit',  fmt: 'eur', isXl: true },
+    { key: 'cashOut',       label: 'Faktinės išlaidos',             cls: 'neutral', fmt: 'eur', down: true },
+    { key: 'materialsPaid', label: 'iš jų medžiagos',               cls: 'neutral', fmt: 'eur', down: true },
+    { key: 'unclassified',  label: 'Neklasifikuotos išlaidos',      cls: 'expense', fmt: 'eur', down: true },
+    { key: 'pvm',           label: 'PVM',                           isPvm: true },
+    { key: 'orderCount',    label: 'Užsakymai',                     cls: 'neutral', fmt: 'int' },
+  ],
+};
 
+let acctMode = localStorage.getItem('acct-mode') === 'cash' ? 'cash' : 'estimate';
+let acctData = null;
 let acctChart         = null;
 let acctExpensesChart = null;
 let acctChartData     = null;
@@ -74,14 +92,13 @@ async function loadAccounting(silent = false) {
 
   try {
     const data = await api(`/api/accounting/dashboard?${periodQuery()}`);
+    acctData = data;
     acctPeriodData = data.period || acctPeriodData;
     acctChartData = data.chart.months;
     acctEntries   = data.entries;
 
     renderRatesNote(data.rate);
-    renderStats(data.stats);
-    renderStoreProfitBreakdown(data.storeProfit);
-    renderExpensesChart(data.expensesByCategory);
+    renderMode();
     renderForecastPanel(data.forecast, data.stats?.pvm);
     renderPipelinePanel(data.pipelineDeals, data.pipelineTotal);
     renderRecentOrdersPanel(data.recentOrders);
@@ -96,12 +113,37 @@ async function loadAccounting(silent = false) {
       `${data.total} sandorių`;
 
     loadTodayPanel();
+    refreshExpensePanels();
   } catch (err) {
     toast('Klaida: ' + err.message, 'error');
   } finally {
     loader.hidden = true;
     acctLoading = false;
   }
+}
+
+// ── Reporting mode ────────────────────────────────────────────────────────────
+
+function renderMode() {
+  document.querySelectorAll('[data-acct-mode]').forEach(b => b.classList.toggle('active', b.dataset.acctMode === acctMode));
+  if (!acctData) return;
+  renderStats(acctData.stats);
+  renderStoreProfitBreakdown(acctData.storeProfit);
+  renderExpensesChart(acctData.expensesByCategory[acctMode]);
+  renderChart(acctData.chart.months);
+  const note = document.getElementById('acct-mode-note');
+  if (!note) return;
+  let text = acctMode === 'estimate'
+    ? `Įvertinimas, ne patikrintas grynasis pelnas: savikaina skaičiuojama pagal ${acctData.marginPct}% bendrąją maržą.`
+    : 'Faktiškai gauti ir sumokėti pinigai. Atsargų pirkimai nėra to mėnesio parduotų prekių savikaina.';
+  if (acctData.unallocatedEUR) text += ` Pasirinktos parduotuvės skaičiuose nėra ${fmtEUR(acctData.unallocatedEUR)} bendrų Mossbloom išlaidų.`;
+  note.textContent = text;
+}
+
+function setAcctMode(mode) {
+  acctMode = mode;
+  localStorage.setItem('acct-mode', mode);
+  renderMode();
 }
 
 // ── Stats cards ───────────────────────────────────────────────────────────────
@@ -166,38 +208,29 @@ function sparklineSvg(values, color) {
 
 function renderStatCard(card, stats) {
   if (card.isPvm) {
-    const pvm = stats.pvm || { surinktinas: 0, sumoketas: 0, moketi: 0, dueLabel: '' };
-    return `<div class="acct-stat-card acct-stat-neutral" data-key="pvm" title="PVM 21% nuo šio mėnesio pajamų">
-      <span class="acct-stat-label">PVM mokėti</span>
-      <div class="acct-stat-value">${fmtEURCompact(pvm.moketi)}</div>
-      <div class="acct-pvm-detail">${esc(pvm.dueLabel || '')}</div>
-      <div class="acct-pvm-detail">Surinktinas: ${fmtEUR(pvm.surinktinas)}</div>
+    return `<div class="acct-stat-card acct-stat-neutral" data-key="pvm" title="PVM pasirinktu laikotarpiu; į veiklos pelną neįtraukiamas">
+      <span class="acct-stat-label">PVM nuo pardavimų</span>
+      <div class="acct-stat-value">${fmtEURCompact(stats.vat.value)}</div>
+      <div class="acct-pvm-detail">Sumokėta VMI (visa įmonė): ${fmtEUR(stats.vatPaid.value)}</div>
     </div>`;
   }
-  const s = stats[card.key] || { value: 0, changePct: 0, changeAbs: null };
+  const s = stats[card.key] || { value: 0, changePct: null, changeAbs: null };
   let col = card.cls;
-  if (card.key === 'profit') col = (s.value >= 0 ? 'income' : 'expense');
-  if (card.isRoi) {
-    const v = s.value;
-    col = v == null ? 'neutral' : v > 15 ? 'income' : v > 0 ? 'roi-ok' : 'expense';
-  }
+  if (col === 'profit') col = s.value >= 0 ? 'income' : 'expense';
   const val = s.value == null ? '—' : fmtStatValue(s.value, card.fmt);
 
   let sparkHtml = '';
-  if (card.isXl && acctChartData && acctChartData.length >= 2) {
-    const last6 = acctChartData.slice(-6).map(m =>
-      card.key === 'income' ? (m.incomeEUR || 0) : (m.profitEUR || 0)
-    );
-    const color = card.key === 'income' ? '#34c759' : '#007aff';
-    sparkHtml = sparklineSvg(last6, color);
+  if (card.isXl && acctChartData?.length >= 2) {
+    const field = { netIncome: 'incomeEUR', profit: 'profitEUR', cashIn: 'cashInEUR', cashFlow: 'cashFlowEUR' }[card.key];
+    sparkHtml = sparklineSvg(acctChartData.slice(-6).map(m => m[field] || 0), card.cls === 'income' ? '#34c759' : '#007aff');
   }
 
-  return `<div class="acct-stat-card acct-stat-${col}" data-key="${card.key}">
+  return `<div class="acct-stat-card acct-stat-${col}" data-key="${card.cls === 'profit' ? 'profit' : card.key}">
     <span class="acct-stat-label">${card.label}</span>
     <div class="acct-stat-value">${val}</div>
-    ${renderChange(s.changePct, s.changeAbs, card.fmt, card.key === 'expenses' ? 'expense' : col)}
-    ${card.key === 'income' && stats.netIncome ? `<div class="acct-pvm-detail">Be PVM ${fmtEUR(stats.netIncome.value)} · PVM ${fmtEUR(stats.vat.value)}${stats.outstanding.value ? ` · Neapmokėta ${fmtEUR(stats.outstanding.value)}` : ''}</div>` : ''}
-    ${card.key === 'profit' && stats.expenses ? `<div class="acct-pvm-detail">Pajamos be PVM minus išlaidos ${fmtEUR(stats.expenses.value)}</div>` : ''}
+    ${renderChange(s.changePct, s.changeAbs, card.fmt, card.down ? 'expense' : col)}
+    ${card.key === 'netIncome' && stats.outstanding.value ? `<div class="acct-pvm-detail">Neapmokėta ${fmtEUR(stats.outstanding.value)}</div>` : ''}
+    ${card.key === 'unclassified' ? `<div class="acct-pvm-detail">${s.count} įr. · neįtraukta į skaičiavimus</div>` : ''}
     ${sparkHtml}
   </div>`;
 }
@@ -206,9 +239,9 @@ function renderStats(stats) {
   const xlEl = document.getElementById('acct-stats-xl');
   const smEl = document.getElementById('acct-stats-sm');
   if (!xlEl || !smEl) return;
-
-  xlEl.innerHTML = STAT_CARDS.filter(c => c.isXl).map(c => renderStatCard(c, stats)).join('');
-  smEl.innerHTML = STAT_CARDS.filter(c => !c.isXl).map(c => renderStatCard(c, stats)).join('');
+  const cards = STAT_CARDS[acctMode];
+  xlEl.innerHTML = cards.filter(c => c.isXl).map(c => renderStatCard(c, stats)).join('');
+  smEl.innerHTML = cards.filter(c => !c.isXl).map(c => renderStatCard(c, stats)).join('');
 }
 
 function renderRatesNote(rate) {
@@ -254,16 +287,17 @@ function renderChart(months) {
     return;
   }
 
-  const income   = months.map(m => m.incomeEUR || 0);
-  const expenses = months.map(m => m.expensesEUR || 0);
+  const cash     = acctMode === 'cash';
+  const income   = months.map(m => (cash ? m.cashInEUR : m.incomeEUR) || 0);
+  const expenses = months.map(m => (cash ? m.cashOutEUR : m.expensesEUR) || 0);
 
   acctChart = new Chart(ctx, {
     type: 'bar',
     data: {
       labels,
       datasets: [
-        { label: 'Pajamos',  data: income,   backgroundColor: 'rgba(34,197,94,0.8)',  borderRadius: 4 },
-        { label: 'Išlaidos', data: expenses, backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 },
+        { label: cash ? 'Įplaukos' : 'Pajamos be PVM',  data: income,   backgroundColor: 'rgba(34,197,94,0.8)',  borderRadius: 4 },
+        { label: cash ? 'Mokėjimai' : 'Savikaina + sąnaudos', data: expenses, backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 },
       ],
     },
     options: chartOptions(tickColor, false),
@@ -385,18 +419,24 @@ function renderExpensesChart(expData) {
 function renderStoreProfitBreakdown(rows) {
   const tbody = document.getElementById('acct-store-profit-tbody');
   if (!tbody || !rows?.length) return;
+  const cash = acctMode === 'cash';
+  const heads = cash ? ['Įplaukos', 'Mokėjimai', 'Srautas', '—'] : ['Pajamos be PVM', 'Savikaina + sąnaudos', 'Prog. pelnas', 'Marža'];
+  tbody.closest('table').querySelectorAll('thead th.num').forEach((th, i) => { if (i) th.textContent = heads[i - 1]; });
 
   tbody.innerHTML = rows.map(row => {
     const isTotal  = row.id === 'total';
-    const profitCls = row.profitEUR >= 0 ? 'acct-val-income' : 'acct-val-loss';
+    const revenue = cash ? row.cashInEUR : row.revenueEUR;
+    const costs = cash ? row.cashOutEUR : row.costsEUR;
+    const result = cash ? row.cashFlowEUR : row.profitEUR;
+    const profitCls = result >= 0 ? 'acct-val-income' : 'acct-val-loss';
     const marginCls = row.marginPct >= 30 ? 'acct-val-income' : row.marginPct >= 15 ? 'acct-val-neutral' : 'acct-val-loss';
     return `<tr class="${isTotal ? 'acct-row-total' : ''}">
       <td>${esc(row.name)}</td>
       <td class="num">${row.orders}</td>
-      <td class="num acct-val-income">${fmtEUR(row.revenueEUR)}</td>
-      <td class="num acct-muted">${fmtEUR(row.costsEUR)}</td>
-      <td class="num ${profitCls}">${fmtEUR(row.profitEUR)}</td>
-      <td class="num ${marginCls}">${row.marginPct.toFixed(1)}%</td>
+      <td class="num acct-val-income">${fmtEUR(revenue)}</td>
+      <td class="num acct-muted">${fmtEUR(costs)}</td>
+      <td class="num ${profitCls}">${fmtEUR(result)}</td>
+      <td class="num ${marginCls}">${cash ? '' : row.marginPct.toFixed(1) + '%'}</td>
     </tr>`;
   }).join('');
 }
@@ -489,6 +529,7 @@ function renderEntries(entries) {
       <td>${storeBadge(e)}</td>
       <td class="num ${amtCls}">${amtPfx}${fmtEUR(e.amountEUR)}</td>
       <td class="acct-tx-actions">
+        ${isIncome && e.marginPct != null ? `<button type="button" class="acct-icon-btn" onclick="editOrderMargin('${esc(e.source === 'sandoriai' ? 'deal-' + e.reference_id : String(e.id).match(/^\d+$/) ? 'manual-' + e.id : e.id)}', ${Math.round(e.marginPct * 10) / 10})" title="Marža ${Math.round(e.marginPct)}%">%</button>` : ''}
         ${typeof e.id === 'number' ? `<button type="button" class="acct-icon-btn" onclick="openFileModal(null,null,null,${e.id})" title="Failai">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
         </button>` : ''}
@@ -709,7 +750,7 @@ function toggleTransactions() {
 
 function setPeriod(period) {
   acctPeriod = period;
-  document.querySelectorAll('.acct-period-btn').forEach(btn => {
+  document.querySelectorAll('.acct-period-btn[data-period]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.period === period);
   });
   const customEl = document.getElementById('acct-custom-range');
@@ -719,9 +760,12 @@ function setPeriod(period) {
 }
 
 function initAccounting() {
-  document.querySelectorAll('.acct-period-btn').forEach(btn => {
+  document.querySelectorAll('.acct-period-btn[data-period]').forEach(btn => {
     btn.addEventListener('click', () => setPeriod(btn.dataset.period));
   });
+
+  document.querySelectorAll('[data-acct-mode]').forEach(b => b.addEventListener('click', () => setAcctMode(b.dataset.acctMode)));
+  initExpenses();
 
   document.getElementById('chart-mode-eur')?.addEventListener('click', () => setChartMode('eur'));
   document.getElementById('chart-mode-stores')?.addEventListener('click', () => setChartMode('stores'));
