@@ -8,4 +8,5 @@
   { id: 'mossbloom_de', name: 'mossbloom.de', label: 'DE', country: 'Germany',     flag: '🇩🇪', color: '#da3633', emoji: '🔴', env: 'MOSSBLOOM_DE', mailbox: 'info@mossbloom.de' },
   { id: 'mossbloom_nl', name: 'mossbloom.nl', label: 'NL', country: 'Netherlands', flag: '🇳🇱', color: '#d97706', emoji: '🟠', env: 'MOSSBLOOM_NL', mailbox: 'info@mossbloom.nl' },
   { id: 'mossbloom_fr', name: 'mossbloom.fr', label: 'FR', country: 'France',      flag: '🇫🇷', color: '#db2777', emoji: '🟣', env: 'MOSSBLOOM_FR', mailbox: 'info@mossbloom.fr' },
+  { id: 'mossbloom_lv', name: 'mossbloom.lv', label: 'LV', country: 'Latvia',      flag: '🇱🇻', color: '#0891b2', emoji: '🟤', env: 'MOSSBLOOM_LV', mailbox: 'info@mossbloom.lv' },
 ]);

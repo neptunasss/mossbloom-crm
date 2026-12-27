@@ -1,7 +1,7 @@
 'use strict';
 
 // Main dashboard. All numbers come from GET /api/dashboard; this file only draws them.
-const STORE_COLOR = { bloom_lt: '#B5E784', mossbloom_dk: '#5B8FD9', mossbloom_de: '#B8862F', mossbloom_nl: '#9677CC', mossbloom_fr: '#CF6B70', b2b: '#2E9E90' };
+const STORE_COLOR = { bloom_lt: '#B5E784', mossbloom_dk: '#5B8FD9', mossbloom_de: '#B8862F', mossbloom_nl: '#9677CC', mossbloom_fr: '#CF6B70', mossbloom_lv: '#4FA8B8', b2b: '#2E9E90' };
 const GROUP_COLOR = { materials: '#B5E784', salaries: '#9677CC', advertising: '#5B8FD9', shipping: '#B8862F', services: '#CF6B70', other: '#8C999D' };
 const SERIES = [
   { key: 'net', label: 'Pajamos be PVM', color: '#B5E784' },
