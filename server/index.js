@@ -52,6 +52,7 @@ app.use('/api/todos',     require('./routes/todos'));
 app.use('/api/admin',     require('./routes/admin'));
 app.use('/api/system',    require('./routes/system'));
 app.use('/api/inbox',     require('./routes/inbox'));
+app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/outreach/warmup', require('./routes/outreach-warmup'));
 app.use('/api/outreach',  require('./routes/outreach'));
 
@@ -126,8 +127,8 @@ app.listen(PORT, () => {
   console.log('───────────────────────────────────────────────\n');
   startOutreachWorker();
   if (telegram.configured) {
+    require('./services/notifications').recover();
     telegram.startPolling();
-    telegram.startReminderCheck();
   } else {
     console.log('Telegram: not configured (set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID in .env to enable)');
   }
@@ -168,6 +169,11 @@ app.listen(PORT, () => {
   jobs.schedule('database-backup', async () => require('./database').dailyBackup(), 6 * 60 * 60 * 1000, 120000, { retries: 0 });
 
   jobs.schedule('exchange-rates', () => require('./services/fx').syncHistory(), 24 * 60 * 60 * 1000, 15000, { retries: 1 });
+
+  if (telegram.configured) {
+    const watch = require('./services/notify-watch');
+    jobs.schedule('notifications', async () => ({ sent: await watch.run() }), 5 * 60 * 1000, 90000, { retries: 0 });
+  }
 
   const reminders = require('./services/task-reminders');
   jobs.schedule('task-reminders', async () => ({ sent: await reminders.sendDue() }), 30 * 60 * 1000, 60000, { retries: 0 });

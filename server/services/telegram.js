@@ -13,7 +13,6 @@ class TelegramService {
   constructor() {
     this.offset        = 0;
     this.polling       = false;
-    this._reminderTimer = null;
   }
 
   get token()      { return process.env.TELEGRAM_BOT_TOKEN; }
@@ -54,68 +53,20 @@ class TelegramService {
       `💰 Suma: <b>${fmtTotal(order.total, order.currency)}</b>`,
       `📅 Pristatyti iki: <b>${fmtDateLT(deadline)}</b>`,
       '',
-      'Pasirink statusą:',
+      'Pasirinkite būseną:',
     ].join('\n');
 
-    const reply_markup = {
-      inline_keyboard: [[
+    const notifications = require('./notifications');
+    const open = notifications.link(`view=orders&search=${order.order_id}`);
+    notifications.enqueue('new_order', `order:${storeId}:${order.order_id}`, open ? `${text}\n${open}` : text, {
+      storeId,
+      markup: { inline_keyboard: [[
         { text: '▶️ Pradėti gamybą',  callback_data: `start|${storeId}|${order.order_id}` },
         { text: '✅ Paruošta siųsti', callback_data: `ready|${storeId}|${order.order_id}` },
-      ]],
-    };
-
-    try {
-      const msg = await this.call('sendMessage', {
-        chat_id: this.chatId,
-        text,
-        parse_mode: 'HTML',
-        reply_markup,
-      });
-
-      const db = require('../database');
-      db.prepare('INSERT OR IGNORE INTO telegram_notifications (store_id, order_id, message_id) VALUES (?, ?, ?)')
-        .run(storeId, order.order_id, msg ? msg.message_id : 0);
-
-      return msg;
-    } catch (err) {
-      console.error('[Telegram] Siuntimas nepavyko:', err.message);
-    }
-  }
-
-  // ── 24-hour reminder ────────────────────────────────────────────────────────
-
-  async sendReminder(storeId, order, notifId) {
-    if (!this.configured) return;
-
-    const text = [
-      `⚠️ <b>Priminimas!</b>`,
-      '',
-      `Užsakymas <b>#${order.order_id}</b> dar nepradėtas.`,
-      `👤 Klientas: ${esc(order.customer_name || 'Nežinoma')}`,
-      `💰 Suma: <b>${fmtTotal(order.total, order.currency)}</b>`,
-      `⏰ Jau praėjo 24+ valandos`,
-    ].join('\n');
-
-    const reply_markup = {
-      inline_keyboard: [[
-        { text: '▶️ Pradėti gamybą',  callback_data: `start|${storeId}|${order.order_id}` },
-        { text: '✅ Paruošta siųsti', callback_data: `ready|${storeId}|${order.order_id}` },
-      ]],
-    };
-
-    try {
-      await this.call('sendMessage', {
-        chat_id: this.chatId,
-        text,
-        parse_mode: 'HTML',
-        reply_markup,
-      });
-
-      const db = require('../database');
-      db.prepare("UPDATE telegram_notifications SET reminded_at = datetime('now') WHERE id = ?").run(notifId);
-    } catch (err) {
-      console.error('[Telegram] Priminimas nepavyko:', err.message);
-    }
+      ]] },
+    });
+    require('../database').prepare('INSERT OR IGNORE INTO telegram_notifications (store_id, order_id, message_id) VALUES (?, ?, 0)')
+      .run(storeId, order.order_id);
   }
 
   // ── Callback handler ────────────────────────────────────────────────────────
@@ -140,6 +91,9 @@ class TelegramService {
 
     db.prepare('UPDATE orders_cache SET producer_status = ? WHERE store_id = ? AND order_id = ?')
       .run(status, storeId, orderId);
+    const [to, from] = action === 'start' ? ['gaminama', "'gauta'"] : ['paruosta', "'gauta', 'gaminama'"];
+    db.prepare(`UPDATE production_queue SET stage = ?, updated_at = datetime('now') WHERE store_id = ? AND order_id = ? AND stage IN (${from})`)
+      .run(to, storeId, String(orderId));
 
     const confirmText = action === 'start'
       ? `✅ Užsakymas #${orderId} — pradėtas!`
@@ -197,51 +151,8 @@ class TelegramService {
     }
   }
 
-  // ── Reminder scheduler ──────────────────────────────────────────────────────
-
-  startReminderCheck() {
-    if (!this.configured) return;
-    // First check 2 minutes after startup, then every 60 minutes
-    setTimeout(() => this._checkReminders(), 2 * 60 * 1000);
-    this._reminderTimer = setInterval(() => this._checkReminders(), 60 * 60 * 1000);
-    console.log('[Telegram] Reminder check scheduled (every 60 min)');
-  }
-
-  async _checkReminders() {
-    if (!this.configured) return;
-    try {
-      const db = require('../database');
-      const overdue = db.prepare(`
-        SELECT
-          oc.store_id, oc.order_id, oc.customer_name, oc.total, oc.currency,
-          tn.id as notif_id
-        FROM orders_cache oc
-        JOIN telegram_notifications tn
-          ON tn.store_id = oc.store_id AND tn.order_id = oc.order_id
-        WHERE (oc.producer_status IS NULL OR oc.producer_status = '')
-          AND tn.sent_at < datetime('now', '-24 hours')
-          AND tn.reminded_at IS NULL
-      `).all();
-
-      for (const order of overdue) {
-        await this.sendReminder(order.store_id, order, order.notif_id);
-        await sleep(600);
-      }
-
-      if (overdue.length > 0) {
-        console.log(`[Telegram] Išsiųsta ${overdue.length} priminimas(-ų)`);
-      }
-    } catch (err) {
-      console.error('[Telegram] Priminimų tikrinimas nepavyko:', err.message);
-    }
-  }
-
   stopPolling() {
     this.polling = false;
-    if (this._reminderTimer) {
-      clearInterval(this._reminderTimer);
-      this._reminderTimer = null;
-    }
   }
 }
 

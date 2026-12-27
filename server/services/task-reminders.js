@@ -3,6 +3,7 @@
 // Optional Telegram reminders: once the day before a task is due, once when overdue.
 const db = require('../database');
 const telegram = require('./telegram');
+const notifications = require('./notifications');
 const { today } = require('./accounting-stats');
 
 const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -21,14 +22,14 @@ async function sendDue({ hour = hourInVilnius() } = {}) {
     const tasks = db.prepare(`SELECT * FROM todos WHERE status = 'pending' AND remind = 1 AND ${k.column} IS NULL AND ${k.where} LIMIT 20`)
       .all(...[].concat(k.arg));
     for (const t of tasks) {
-      await telegram.call('sendMessage', {
-        chat_id: telegram.chatId, parse_mode: 'HTML',
-        text: `${k.title}\n${esc(t.title)}\nTerminas: ${t.due_date}`,
-      });
+      notifications.enqueue('task', `task:${t.id}:${k.column}:${t.due_date}`,
+        [`${k.title}\n${esc(t.title)}\nTerminas: ${t.due_date}`, notifications.link('view=todos')].filter(Boolean).join('\n'),
+        { storeId: t.store_id });
       db.prepare(`UPDATE todos SET ${k.column} = datetime('now') WHERE id = ?`).run(t.id);
       sent++;
     }
   }
+  await notifications.flush();
   return sent;
 }
 

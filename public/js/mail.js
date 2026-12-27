@@ -563,7 +563,7 @@ async function openMailSettings() {
   const [{ rules }] = await Promise.all([api('/api/inbox/rules'), loadTemplates()]);
   document.getElementById('mail-settings-body').innerHTML = `
     <p>${mail.telegram.configured ? 'Telegram prijungtas.' : 'Telegram neprijungtas: Railway reikia TELEGRAM_BOT_TOKEN ir TELEGRAM_CHAT_ID.'}</p>
-    <label><input type="checkbox" id="mail-hide-auto" ${mail.telegram.hideAutomated ? 'checked' : ''}> Nesiųsti pranešimų apie automatinius WooCommerce ir sistemos laiškus</label>
+    <button type="button" class="mb-btn ghost" onclick="document.getElementById('mail-settings').hidden = true; switchView('notifications')">Telegram pranešimų nustatymai</button>
     ${mail.boxes.map(b => `
       <div class="form-group mail-setting" data-store="${b.store_id}">
         <label>${mailStore(b.store_id).flag} ${b.address}</label>
@@ -586,7 +586,6 @@ async function removeMailItem(kind, id) {
 
 async function saveMailSettings() {
   try {
-    await api('/api/inbox/settings', { method: 'PATCH', body: JSON.stringify({ hideAutomated: document.getElementById('mail-hide-auto').checked }) });
     for (const row of document.querySelectorAll('.mail-setting')) {
       await api(`/api/inbox/mailboxes/${row.dataset.store}`, {
         method: 'PATCH',

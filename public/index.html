@@ -62,6 +62,10 @@
         <i data-lucide="check-square" class="nav-icon"></i>
         <span class="nav-label">Užduotys</span>
       </a>
+      <a href="#" class="nav-item" data-view="notifications">
+        <i data-lucide="bell-ring" class="nav-icon"></i>
+        <span class="nav-label">Pranešimai</span>
+      </a>
       <div class="nav-section-label">Klientai</div>
       <a href="#" class="nav-item" data-view="mail">
         <i data-lucide="mail-open" class="nav-icon"></i>
@@ -173,7 +177,7 @@
           <div class="mb-menu" id="mb-user-menu" hidden style="width:240px">
             <div class="mb-row" style="cursor:default"><span class="grow"><span id="user-name">admin</span><small>Mossbloom CRM</small></span></div>
             <button type="button" class="mb-row" onclick="goTo({view:'home'});setTimeout(()=>document.getElementById('mb-customize')?.click(),600)">Tinkinti apžvalgą</button>
-            <button type="button" class="mb-row" onclick="goTo({view:'mail'});setTimeout(openMailSettings,500)">Pranešimų nustatymai</button>
+            <button type="button" class="mb-row" onclick="goTo({view:'notifications'})">Pranešimų nustatymai</button>
             <button type="button" class="mb-row" data-change-password>Keisti slaptažodį</button>
             <button type="button" class="mb-row" id="logout-btn">Atsijungti</button>
           </div>
@@ -1100,6 +1104,10 @@
 </div>
 
 <!-- ── Customer mail ── -->
+<div class="view" id="view-notifications" hidden>
+  <div class="content-body" id="notify-root"></div>
+</div>
+
 <div class="view" id="view-mail" hidden>
   <div class="content-body mail-body">
     <div class="mail-toolbar">
@@ -1769,6 +1777,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="/js/stores.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/notifications.js"></script>
 <script src="/js/deals.js"></script>
 <script src="/js/expenses.js"></script>
 <dialog class="mb-dialog" id="password-dialog">

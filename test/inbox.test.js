@@ -130,7 +130,11 @@ test('a failed Telegram send is retried a limited number of times', async () => 
   telegram.call = async () => { attempts++; throw new Error('down'); };
   await deliver('INBOX', { from: 'r@b.fr', subject: 'Retry', text: 'x' });
   await sync();
-  for (let i = 0; i < 10; i++) await notify.flush();
+  // skip the back-off between attempts
+  for (let i = 0; i < 10; i++) {
+    db.prepare('UPDATE notifications SET next_attempt_at = NULL').run();
+    await notify.flush();
+  }
   telegram.call = ok;
   assert.equal(attempts, 5);
 });

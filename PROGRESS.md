@@ -1,5 +1,34 @@
 # Progress
 
+## Operational upgrade, phase 1 (2026-12-27) — committed, not deployed
+
+### Completed
+- **Data integrity:** production cards are keyed by store + order + line, all lines with quantity; cancelled/refunded/failed orders are set aside (`atsaukta`), not deleted or marked delivered. Currencies without a rate are left out and counted, never read as euros; past sales use ECB daily rates. A zero tax rate applied by the shop stays zero; orders with no tax lines are still estimated at 21%. Order list pages past 300. Store status distinguishes not connected / never synced / failing / stale.
+- **Security:** no fallback session secret or built-in password; login rate limit, session regeneration, password change (signs out other sessions), weak-password banner; same-origin check; upload content checked.
+- **Backups and mail sync:** database copy daily while running; a message that fails to import is retried, then recorded.
+- **Inbox:** sections, sorting rules in 8 languages with a visible reason, block/allow rules, bulk actions, resolve, snooze, priority, notes, reply templates, create client / B2B opportunity / task, link order. Nothing is deleted or moved on the mail server by sorting.
+- **Telegram:** one outbox with de-duplication, retries, history, per-event and per-store choices, quiet hours, daily and weekly summaries, overdue-production and failure alerts. The 24-hour "order not started" reminder is replaced by the summary line.
+
+### Database changes
+007_integrity (production line id/quantity/delivered_at, fx_rates, inbox_skipped, users.session_version) · 008_inbox_workspace (inbox_threads, inbox_rules, inbox_notes, inbox_templates) · 009_notification_outbox (notifications). Each is backed up to `backups/pre-migration-*.db` first; rollback = redeploy the previous commit (new columns and tables are ignored by it).
+
+### Test results
+`npm test`: 42 pass. Sorting rules dry-run (read-only) on the real history: 445 warmup, about 57 solicitations/scams, no genuine inquiry seen among them. Inbox and notification pages checked in a local preview with invented data (1280/1440 px, inbox also 375 px).
+
+### Deployment status
+Not pushed. Pushing to main deploys to Railway.
+
+### Known blockers / decisions
+- The production admin password is still the old built-in one: change it (account menu) right after deploy.
+- Off-site backup: backups sit on the same Railway volume, and uploaded attachments are not copied. Needs a destination chosen by the owner.
+- VAT on orders with no tax lines (most of them) needs the accountant's confirmation.
+- One card (mossbloom_dk 9564) is marked delivered while the order is still processing; move it back by hand if it is not delivered.
+
+### Next step
+Phase 2: Gamyba, Produktai, Kainodara. Then Apskaita, B2B, orders/tasks/clients, dashboard, store monitoring, marketing, roles, full Lithuanian pass, handover documents.
+
+---
+
 ## Done (2026-12-23)
 1. **B2B orders** — mirrored from the `PAJAMOS <year>` tab (`TIPAS = B2B ORDER`) every 15 min. Root causes of disappearing orders: revenue came from a list hardcoded in the source (ended 17 June) that was re-applied on every dashboard load, and before the Railway volume existed every deploy wiped manual entries.
 2. **Stores** — bloom.lt, mossbloom.dk/.de/.nl/.fr defined once in `public/js/stores.js`.

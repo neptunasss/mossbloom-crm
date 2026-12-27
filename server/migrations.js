@@ -149,6 +149,15 @@ const MIGRATIONS = [
     CREATE TABLE inbox_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')));
     CREATE INDEX idx_inbox_messages_thread ON inbox_messages(thread_id);
   `)],
+
+  ['009_notification_outbox', db => db.exec(`
+    CREATE TABLE notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, store_id TEXT, dedupe_key TEXT NOT NULL UNIQUE,
+      body TEXT NOT NULL, markup TEXT, status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT, error TEXT, created_at TEXT DEFAULT (datetime('now')), sent_at TEXT
+    );
+    CREATE INDEX idx_notifications_status ON notifications(status);
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

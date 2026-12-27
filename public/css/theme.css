@@ -489,3 +489,12 @@ body.sb-mini .sidebar .nav-item.active::before { left: -11px; }
   .ib-layout.reading .ib-thread { display: block; }
   .mail-back { display: inline-flex; }
 }
+
+/* ── Notification settings ──────────────────────────────────────────────── */
+.nt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.nt-card { padding: 16px 20px; margin-bottom: 16px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); }
+.nt-card h3 { margin: 0 0 8px; font: 500 14px var(--mb-font); }
+.nt-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--mb-line); font-size: 13px; }
+.nt-row:last-of-type { border-bottom: 0; }
+.nt-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #B5E784; }
+.nt-history .nt-text { min-width: 240px; white-space: normal; color: var(--mb-text-2); }

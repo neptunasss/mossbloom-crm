@@ -57,8 +57,15 @@ async function checkAuth() {
 
 // A Telegram link (/?mail=<thread>) survives the trip through the login page
 function openStartView() {
-  const id = Number(new URLSearchParams(location.search).get('mail') || sessionStorage.getItem('pendingMail'));
+  const query = new URLSearchParams(location.search);
+  const id = Number(query.get('mail') || sessionStorage.getItem('pendingMail'));
   sessionStorage.removeItem('pendingMail');
+  const view = query.get('view');
+  if (!id && view && document.getElementById(`view-${view}`)) {
+    history.replaceState(null, '', '/');
+    state.filters.search = query.get('search') || '';
+    return switchView(view);
+  }
   if (!id) return switchView('home');
   history.replaceState(null, '', '/');
   switchView('mail');
@@ -97,7 +104,7 @@ function switchView(view) {
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
   const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys',
-    mail: 'Laiškai',
+    mail: 'Laiškai', notifications: 'Pranešimai',
     'or-dashboard': 'Outreach', 'or-campaigns': 'Kampanijos', 'or-leads': 'Potencialūs klientai', 'or-inbox': 'Outreach atsakymai', 'or-mailboxes': 'Pašto dėžutės', 'or-warmup': 'Warmup', 'or-suppressions': 'Blokavimai' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
   document.getElementById('page-title').textContent = titles[view] || view;
@@ -112,7 +119,7 @@ function switchView(view) {
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','mail'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','mail','notifications'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
@@ -127,6 +134,7 @@ function switchView(view) {
   if (view === 'clients')    initClients();
   if (view === 'todos')      initTodos();
   if (view === 'mail')       initMail();
+  if (view === 'notifications') initNotifications();
   if (typeof orOnView === 'function') orOnView(view); // starts/stops outreach auto-refresh
 
   // Close sidebar on mobile after nav click

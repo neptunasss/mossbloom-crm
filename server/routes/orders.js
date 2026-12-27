@@ -201,6 +201,7 @@ async function syncStores() {
           SELECT * FROM orders_cache
           WHERE store_id = ?
             AND date_created > datetime('now', '-14 days')
+            AND status IN ('processing', 'completed')
             AND NOT EXISTS (
               SELECT 1 FROM telegram_notifications
               WHERE store_id = orders_cache.store_id
