@@ -1104,22 +1104,28 @@
   <div class="content-body mail-body">
     <div class="mail-toolbar">
       <div class="seg-group" id="mail-stores"></div>
-      <div class="seg-group">
-        <button class="seg-btn active" data-mail-view="inbox" onclick="setMailView('inbox', this)">Gauti</button>
-        <button class="seg-btn" data-mail-view="unread" onclick="setMailView('unread', this)">Neskaityti</button>
-        <button class="seg-btn" data-mail-view="starred" onclick="setMailView('starred', this)">Pažymėti</button>
-        <button class="seg-btn" data-mail-view="sent" onclick="setMailView('sent', this)">Išsiųsti</button>
-        <button class="seg-btn" data-mail-view="archive" onclick="setMailView('archive', this)">Archyvas</button>
-      </div>
-      <input type="search" class="filter-select mail-search" placeholder="Ieškoti…" oninput="searchMail(this.value)">
+      <input type="search" class="filter-select mail-search" placeholder="Ieškoti visuose laiškuose…" aria-label="Ieškoti laiškuose" oninput="searchMail(this.value)">
       <button class="btn-primary" onclick="openCompose({ storeId: mail.store })">Rašyti</button>
       <button class="btn-secondary" onclick="syncMail(this)">Atnaujinti</button>
       <button class="btn-secondary" onclick="openMailSettings()">Nustatymai</button>
     </div>
     <div class="mail-note" id="mail-note" hidden></div>
-    <div class="mail-layout">
-      <div class="mail-list" id="mail-list"></div>
-      <div class="mail-thread" id="mail-thread"><div class="mail-empty">Pasirinkite laišką</div></div>
+    <div class="ib-layout">
+      <nav class="ib-rail" id="mail-sections" aria-label="Laiškų skyriai"></nav>
+      <div class="ib-column">
+        <div class="ib-bulkbar">
+          <label class="ib-check"><input type="checkbox" id="mail-select-all" onchange="selectAllThreads(this.checked)"><span id="mail-bulk-count">Pažymėti visus</span></label>
+          <div id="mail-bulk" hidden>
+            <button type="button" class="mb-btn ghost" onclick="bulkAction('spam')">Šlamštas</button>
+            <button type="button" class="mb-btn ghost" onclick="bulkAction('notspam')">Ne šlamštas</button>
+            <button type="button" class="mb-btn ghost" onclick="bulkAction('resolve')">Išspręsta</button>
+            <button type="button" class="mb-btn ghost" onclick="bulkAction('archive')">Archyvuoti</button>
+            <button type="button" class="mb-btn ghost" onclick="bulkAction('read')">Skaityti</button>
+          </div>
+        </div>
+        <div class="ib-list" id="mail-list"></div>
+      </div>
+      <div class="ib-thread" id="mail-thread"><div class="mail-empty">Pasirinkite pokalbį</div></div>
     </div>
   </div>
 </div>
@@ -1737,6 +1743,7 @@
         <div class="form-group"><label>Kam</label><input type="text" name="to" autocomplete="off"></div>
         <div class="form-group"><label>Kopija</label><input type="text" name="cc" autocomplete="off"></div>
         <div class="form-group"><label>Tema</label><input type="text" name="subject"></div>
+        <div class="ib-templates"><select class="ib-select" id="mail-template" aria-label="Atsakymo šablonas" onchange="insertTemplate(this)"></select><button type="button" class="mb-btn ghost" onclick="saveTemplate()">Išsaugoti kaip šabloną</button></div>
         <div class="form-group"><label>Laiškas</label><textarea name="text" rows="12"></textarea></div>
         <div class="form-group"><label>Priedai (iki 20 MB)</label><input type="file" name="files" multiple></div>
       </form>

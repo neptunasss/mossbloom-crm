@@ -97,6 +97,10 @@ function startOutreachWorker() {
   spawn();
 }
 
+// sorts mail that arrived before the rules existed or changed; sends nothing
+const sorted = require('./services/inbox-triage').reclassifyIfOutdated();
+if (sorted) console.log(`[inbox] sorted ${sorted} conversations`);
+
 app.listen(PORT, () => {
   console.log(`\nMossbloom CRM → http://localhost:${PORT}`);
 

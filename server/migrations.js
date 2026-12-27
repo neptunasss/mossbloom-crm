@@ -133,6 +133,22 @@ const MIGRATIONS = [
     );
     ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1;
   `)],
+
+  // conversation state lives apart from the mirrored messages, which a resync may rewrite
+  ['008_inbox_workspace', db => db.exec(`
+    CREATE TABLE inbox_threads (
+      thread_id INTEGER PRIMARY KEY, category TEXT NOT NULL DEFAULT 'customer', reason TEXT DEFAULT '',
+      manual INTEGER NOT NULL DEFAULT 0, priority TEXT NOT NULL DEFAULT 'normal',
+      resolved_at TEXT, snoozed_until TEXT, order_ref TEXT
+    );
+    CREATE TABLE inbox_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, match TEXT NOT NULL, value TEXT NOT NULL,
+      category TEXT, created_at TEXT DEFAULT (datetime('now')), UNIQUE(match, value)
+    );
+    CREATE TABLE inbox_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, thread_id INTEGER NOT NULL, text TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')));
+    CREATE TABLE inbox_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT (datetime('now')));
+    CREATE INDEX idx_inbox_messages_thread ON inbox_messages(thread_id);
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

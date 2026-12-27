@@ -43,13 +43,14 @@ async function flush() {
   try {
     const hideAutomated = db.prepare("SELECT value FROM settings WHERE key = 'mail_notify_hide_automated'").get()?.value !== 'false';
     const pending = db.prepare(`
-      SELECT m.*, COALESCE(b.notify, 1) AS notify FROM inbox_messages m
+      SELECT m.*, COALESCE(b.notify, 1) AS notify, t.category FROM inbox_messages m
       LEFT JOIN inbox_mailboxes b ON b.store_id = m.store_id
+      LEFT JOIN inbox_threads t ON t.thread_id = m.thread_id
       WHERE m.notify_state = 'pending' ORDER BY m.date LIMIT 20
     `).all();
     const set = db.prepare('UPDATE inbox_messages SET notify_state = ?, notify_attempts = ? WHERE id = ?');
     for (const m of pending) {
-      const skip = !m.notify || (hideAutomated && m.automated) || !['inbox', 'inbox2'].includes(m.folder) || isWarmup(m);
+      const skip = !m.notify || (hideAutomated && m.automated) || ['spam', 'auto', 'warmup'].includes(m.category) || !['inbox', 'inbox2'].includes(m.folder) || isWarmup(m);
       if (skip) { set.run('skipped', m.notify_attempts, m.id); continue; }
       // claimed before sending, so a restart in between cannot send it twice
       set.run('sending', m.notify_attempts, m.id);

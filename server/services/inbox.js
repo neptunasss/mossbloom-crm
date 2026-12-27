@@ -9,6 +9,7 @@ const nodemailer = require('nodemailer');
 const MailComposer = require('nodemailer/lib/mail-composer');
 const db = require('../database');
 const config = require('./mail-config');
+const triage = require('./inbox-triage');
 
 const BACKFILL_DAYS = Number(process.env.INBOX_BACKFILL_DAYS || 180);
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
@@ -153,6 +154,10 @@ function saveMessage(storeId, role, uid, flags, parsed, { historical }) {
     UPDATE inbox_messages SET thread_id = (SELECT thread_id FROM inbox_messages WHERE id = @id)
     WHERE store_id = @store AND thread_id IN (SELECT thread_id FROM inbox_messages WHERE store_id = @store AND in_reply_to = @mid)
   `).run({ id, store: storeId, mid: m.message_id });
+  const threadId = db.prepare('SELECT thread_id FROM inbox_messages WHERE id = ?').get(id).thread_id;
+  triage.refresh(threadId);
+  // a new message from the other side reopens a resolved or snoozed conversation
+  if (direction === 'in' && !historical) db.prepare('UPDATE inbox_threads SET resolved_at = NULL, snoozed_until = NULL WHERE thread_id = ?').run(threadId);
   return { id, isNew: true };
 }
 
