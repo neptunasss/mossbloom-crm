@@ -12,17 +12,25 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../data');
 
+const security = require('./middleware/security');
+// Railway terminates TLS in front of the app
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(security.guard);
+
 // 10mb: outreach CSV lead import posts parsed rows as JSON (default 100kb → HTTP 413)
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 app.use(session({
   store: new SQLiteStore({ dir: DATA_DIR, db: 'sessions.db' }),
-  secret: process.env.SESSION_SECRET || 'mossbloom-crm-secret',
+  secret: security.sessionSecret(DATA_DIR),
   resave: false,
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
+    sameSite: 'lax',
+    secure: 'auto',
     maxAge: 8 * 60 * 60 * 1000,
   },
 }));
@@ -151,6 +159,11 @@ app.listen(PORT, () => {
       setInterval(tick, 60 * 1000);
     }
   }
+
+  // the start-up copy alone would age for as long as the process runs
+  jobs.schedule('database-backup', async () => require('./database').dailyBackup(), 6 * 60 * 60 * 1000, 120000, { retries: 0 });
+
+  jobs.schedule('exchange-rates', () => require('./services/fx').syncHistory(), 24 * 60 * 60 * 1000, 15000, { retries: 1 });
 
   const reminders = require('./services/task-reminders');
   jobs.schedule('task-reminders', async () => ({ sent: await reminders.sendDue() }), 30 * 60 * 1000, 60000, { retries: 0 });

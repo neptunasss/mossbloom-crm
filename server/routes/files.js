@@ -10,6 +10,21 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');
 const uploadsDir = path.join(DATA_DIR, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
+const TYPES = {
+  '.pdf':  ['application/pdf', b => b.slice(0, 5).toString() === '%PDF-'],
+  '.jpg':  ['image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  '.jpeg': ['image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  '.png':  ['image/png', b => b.slice(0, 8).toString('hex') === '89504e470d0a1a0a'],
+  '.webp': ['image/webp', b => b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP'],
+};
+
+function contentMatches(file) {
+  const head = Buffer.alloc(12);
+  const fd = fs.openSync(file.path, 'r');
+  try { fs.readSync(fd, head, 0, 12, 0); } finally { fs.closeSync(fd); }
+  return TYPES[path.extname(file.filename)][1](head);
+}
+
 const storage = multer.diskStorage({
   destination: uploadsDir,
   filename: (req, file, cb) => {
@@ -23,9 +38,7 @@ const upload = multer({
   storage,
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    const allowed = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (!allowed.includes(ext)) return cb(new Error('Leidžiami tik PDF ir paveikslėliai'));
+    if (!TYPES[path.extname(file.originalname).toLowerCase()]) return cb(new Error('Leidžiami tik PDF ir paveikslėliai'));
     cb(null, true);
   },
 });
@@ -46,6 +59,10 @@ router.get('/', requireAuth, (req, res) => {
 // Upload
 router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Failas nepasirinktas' });
+  if (!contentMatches(req.file)) {
+    fs.unlinkSync(req.file.path);
+    return res.status(400).json({ error: 'Failo turinys neatitinka jo tipo' });
+  }
   const { store_id, order_id, deal_id, accounting_id } = req.body;
 
   const result = db.prepare(`
@@ -58,7 +75,7 @@ router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
     accounting_id  ? Number(accounting_id)  : null,
     req.file.filename,
     req.file.originalname,
-    req.file.mimetype,
+    TYPES[path.extname(req.file.filename)][0],
     req.file.size
   );
 
@@ -73,10 +90,13 @@ router.get('/:id', requireAuth, (req, res) => {
   const filePath = path.join(uploadsDir, file.filename);
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Failas nerastas diske' });
 
-  const isViewable = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.mime_type);
+  // the type is taken from the stored extension, never from what the uploader claimed
+  const type = TYPES[path.extname(file.filename).toLowerCase()]?.[0];
+  const isViewable = !!type;
   res.setHeader('Content-Disposition',
     `${isViewable ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.original_name)}`);
-  res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
+  res.setHeader('Content-Type', type || 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.sendFile(filePath);
 });
 

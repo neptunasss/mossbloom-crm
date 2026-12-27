@@ -27,16 +27,20 @@ function wcAmounts(totalRaw, data) {
   const total = parseFloat(totalRaw) || 0;
   const gross = Math.max(0, total - refundedTotal(order));
   const tax = parseFloat(order.total_tax) || 0;
-  // Orders without recorded tax are treated as 21% VAT inclusive
-  const estimated = !(tax > 0 && total > 0);
-  const vat = estimated ? inclusiveVat(gross, VAT_DEFAULT) : tax * (gross / total);
+  // A zero rate the shop actually applied (or a VAT-exempt buyer) is real zero VAT.
+  // An order with no tax lines at all has no VAT recorded: it is estimated at 21% inclusive.
+  const zeroRated = !(tax > 0) && ((order.tax_lines || []).length > 0
+    || (order.meta_data || []).some(m => /is_vat_exempt$/.test(m.key) && m.value === 'yes'));
+  const estimated = !zeroRated && !(tax > 0 && total > 0);
+  const vat = estimated ? inclusiveVat(gross, VAT_DEFAULT) : total > 0 ? tax * (gross / total) : 0;
   return { gross, vat, estimated, refunded: total - gross, items: order.line_items || [] };
 }
 
 function row(rate, base, gross, vat, currency) {
-  const amountEUR = fx.toEur(gross, currency, rate);
-  const vatEUR = fx.toEur(vat, currency, rate);
-  return { ...base, amount: gross, currency, amountEUR, vatEUR, netEUR: amountEUR - vatEUR };
+  const converted = fx.toEur(gross, currency, rate, base.entry_date);
+  const amountEUR = converted ?? 0;
+  const vatEUR = fx.toEur(vat, currency, rate, base.entry_date) ?? 0;
+  return { ...base, amount: gross, currency, amountEUR, vatEUR, netEUR: amountEUR - vatEUR, unconverted: converted == null };
 }
 
 // Estimated direct material cost of a sale: revenue without VAT × (1 − margin)
@@ -145,10 +149,12 @@ function summarize(rows) {
   const t = {
     incomeEUR: 0, vatEUR: 0, netIncomeEUR: 0, cogsEUR: 0, opexEUR: 0,
     cashInEUR: 0, cashOutEUR: 0, materialsPaidEUR: 0, vatPaidEUR: 0, mbVatPaidEUR: 0,
-    unclassifiedEUR: 0, unclassifiedCount: 0, outstandingEUR: 0, orderCount: 0, orderIncomeEUR: 0,
+    unclassifiedEUR: 0, unclassifiedCount: 0, outstandingEUR: 0, orderCount: 0, orderIncomeEUR: 0, unconvertedCount: 0,
   };
   for (const r of rows) {
     if (r.duplicate) continue;
+    // left out of every total and counted, so it cannot pass for euros
+    if (r.unconverted) { t.unconvertedCount++; continue; }
     if (r.type === 'expense') {
       t.cashOutEUR += r.mbEUR;
       if (r.costKind === 'operating') t.opexEUR += r.mbEUR;

@@ -255,7 +255,7 @@ async function buildDashboard(db, query) {
       FROM b2b_orders WHERE status IN ('paid','pending') ORDER BY order_date DESC LIMIT 5
     `).all(),
   ].sort((a, b) => b.date_created.localeCompare(a.date_created)).slice(0, 5)
-    .map(o => ({ ...o, is_b2b: o.store_id === 'b2b', amountEUR: fx.toEur(parseFloat(o.total) || 0, o.currency, rate) }));
+    .map(o => ({ ...o, is_b2b: o.store_id === 'b2b', amountEUR: fx.toEur(parseFloat(o.total) || 0, o.currency, rate, o.date_created) ?? 0 }));
 
   const validOrders = `FROM orders_cache oc WHERE substr(oc.date_created, 1, 10) BETWEEN ? AND ?
     AND oc.status NOT IN ('cancelled','refunded','failed') AND (oc.hidden IS NULL OR oc.hidden = 0)`;

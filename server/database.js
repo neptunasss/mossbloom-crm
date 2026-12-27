@@ -30,12 +30,13 @@ function backupTo(filename) {
   return dest;
 }
 
-// Daily backup on start, keep the last 7
-if (isExisting) {
+// One backup per day, keep the last 7
+function dailyBackup() {
   backupTo(`mossbloom-${new Date().toISOString().slice(0, 10)}.db`);
   const files = fs.readdirSync(backupDir).filter(f => /^mossbloom-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
   while (files.length > 7) fs.unlinkSync(path.join(backupDir, files.shift()));
 }
+if (isExisting) dailyBackup();
 
 db.exec('PRAGMA journal_mode = WAL');
 // Web server and outreach worker are separate processes sharing this file —
@@ -654,11 +655,14 @@ require('./migrations')(db, { backupTo, isExisting });
 // Create default admin user if not exists
 const existing = db.prepare('SELECT id FROM users WHERE username = ?').get('admin');
 if (!existing) {
-  const password = process.env.ADMIN_PASSWORD || 'mossbloom2024';
+  // no built-in password: without ADMIN_PASSWORD a random one is made and shown once
+  const password = process.env.ADMIN_PASSWORD || require('crypto').randomBytes(12).toString('base64url');
+  if (!process.env.ADMIN_PASSWORD) console.log(`First login: admin / ${password}`);
   const hash = bcrypt.hashSync(password, 10);
   db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run('admin', hash);
   console.log('Admin user created (password from ADMIN_PASSWORD)');
 }
 
 db.backupTo = backupTo;
+db.dailyBackup = dailyBackup;
 module.exports = db;

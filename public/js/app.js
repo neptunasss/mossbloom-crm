@@ -49,6 +49,7 @@ async function checkAuth() {
     if (!data.authenticated) return redirect('/login.html');
     document.getElementById('user-name').textContent = data.username;
     document.getElementById('user-avatar').textContent = data.username.charAt(0).toUpperCase();
+    document.getElementById('weak-password').hidden = !data.weakPassword;
   } catch {
     redirect('/login.html');
   }
@@ -62,6 +63,26 @@ function openStartView() {
   history.replaceState(null, '', '/');
   switchView('mail');
   loadMailboxes().then(() => openThread(id));
+}
+
+function setupPasswordDialog() {
+  const dialog = document.getElementById('password-dialog');
+  const form = dialog.querySelector('form');
+  document.querySelectorAll('[data-change-password]').forEach(b => b.addEventListener('click', () => { form.reset(); dialog.showModal(); }));
+  form.addEventListener('submit', async e => {
+    if (e.submitter?.value === 'cancel') return;
+    e.preventDefault();
+    const { current, next, repeat } = Object.fromEntries(new FormData(form));
+    if (next !== repeat) return toast('Nauji slaptažodžiai nesutampa', 'error');
+    try {
+      await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) });
+      dialog.close();
+      document.getElementById('weak-password').hidden = true;
+      toast('Slaptažodis pakeistas. Kiti prisijungimai atjungti.', 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 }
 
 // ── View switching ─────────────────────────────────────────────────────────────
@@ -115,18 +136,25 @@ function switchView(view) {
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 
-async function loadOrders() {
+let orderRows = [];
+
+async function loadOrders({ more = false } = {}) {
   setLoading('orders', true);
   try {
-    const p = new URLSearchParams({ limit: 300 });
+    const p = new URLSearchParams({ limit: 100, offset: more ? orderRows.length : 0 });
     if (state.filters.store !== 'all')  p.set('store',  state.filters.store);
     if (state.filters.status !== 'all') p.set('status', state.filters.status);
     if (state.filters.search)           p.set('search', state.filters.search);
 
-    const { orders } = await api(`/api/orders?${p}`);
-    renderOrders(orders);
+    const { orders, total } = await api(`/api/orders?${p}`);
+    orderRows = more ? orderRows.concat(orders) : orders;
+    renderOrders(orderRows);
+    const next = document.getElementById('orders-more');
+    next.hidden = orderRows.length >= total;
+    next.textContent = `Rodyti daugiau (${orderRows.length} iš ${total})`;
+    document.getElementById('header-count').textContent = `${total} užs.`;
   } catch (err) {
-    toast('Failed to load orders: ' + err.message, 'error');
+    toast('Nepavyko įkelti užsakymų: ' + err.message, 'error');
   } finally {
     setLoading('orders', false);
   }
@@ -135,9 +163,6 @@ async function loadOrders() {
 function renderOrders(orders) {
   const tbody = document.getElementById('orders-tbody');
   const empty = document.getElementById('orders-empty');
-  const badge = document.getElementById('header-count');
-
-  badge.textContent = `${orders.length} order${orders.length !== 1 ? 's' : ''}`;
 
   if (!orders.length) {
     tbody.innerHTML = '';
@@ -367,10 +392,15 @@ function renderStoreStatus(statuses) {
   const container = document.getElementById('store-status');
   container.innerHTML = statuses.map(s => {
     const store  = STORES[s.store] || {};
-    const cls    = !s.configured ? 'unconfigured' : s.lastSyncStatus || 'unconfigured';
-    const tip    = s.lastSync ? `Last sync: ${timeAgo(s.lastSync)}` : 'Never synced';
+    // each state reads differently: not set up, never synced, failing, stale, working
+    const at = s.lastSync ? Date.parse(`${s.lastSync.replace(' ', 'T')}Z`) : null;
+    const state = !s.configured ? 'Neprijungta' : !at ? 'Dar nesinchronizuota'
+      : s.lastSyncStatus === 'error' ? 'Sinchronizuoti nepavyko' : Date.now() - at > 60 * 60 * 1000 ? 'Duomenys pasenę' : '';
+    const tip    = at ? `Paskutinį kartą: ${new Date(at).toLocaleString('lt-LT')}` : 'Dar nesinchronizuota';
     const rev    = s.monthRevenue > 0 ? ` · €${Math.round(s.monthRevenue).toLocaleString('lt-LT')}` : '';
-    const detail = `${s.monthOrders ?? s.orderCount} šį mėn${rev}`;
+    const detail = state || `${s.monthOrders ?? s.orderCount} šį mėn${rev}`;
+
+    const cls = !state ? 'success' : s.lastSyncStatus === 'error' ? 'error' : 'unconfigured';
 
     return `<div class="store-stat" title="${esc(tip)}">
       <div class="store-stat-dot" style="background:${store.color || '#aeaeb2'}"></div>
@@ -504,6 +534,8 @@ function setupListeners() {
 
   document.getElementById('sync-btn').addEventListener('click', syncOrders);
   document.getElementById('new-b2b-btn').addEventListener('click', openB2bModal);
+  document.getElementById('orders-more').addEventListener('click', () => loadOrders({ more: true }));
+  setupPasswordDialog();
 
   document.getElementById('logout-btn').addEventListener('click', async () => {
     await api('/api/auth/logout', { method: 'POST' });

@@ -193,13 +193,22 @@ async function syncFolder(client, box, role, path, historical) {
     // (also the first read of a folder added later)
     const quiet = historical || !known;
     let added = 0;
+    let retryFrom = null;
     for (const uid of wanted.sort((a, b) => a - b)) {
-      const msg = await client.fetchOne(String(uid), { source: { maxLength: MAX_SOURCE_BYTES }, flags: true }, { uid: true });
-      if (!msg?.source) continue;
-      const parsed = await parseMessage(msg.source);
-      if (saveMessage(storeId, role, uid, msg.flags, parsed, { historical: quiet }).isNew) added++;
+      try {
+        const msg = await client.fetchOne(String(uid), { source: { maxLength: MAX_SOURCE_BYTES }, flags: true }, { uid: true });
+        if (!msg?.source) throw new Error('the server returned no content');
+        const parsed = await parseMessage(msg.source);
+        if (saveMessage(storeId, role, uid, msg.flags, parsed, { historical: quiet }).isNew) added++;
+        db.prepare('DELETE FROM inbox_skipped WHERE store_id = ? AND role = ? AND uid = ?').run(storeId, role, uid);
+      } catch (err) {
+        const attempts = recordSkip(storeId, role, uid, err.message);
+        console.error(`[inbox] ${box.address} ${role} #${uid} not imported (attempt ${attempts}): ${err.message}`);
+        // the cursor stays before it until it has failed five times; it stays listed after that
+        if (attempts < 5) retryFrom ??= uid;
+      }
     }
-    lastUid = Math.max(lastUid, (client.mailbox.uidNext || 1) - 1);
+    lastUid = retryFrom ? retryFrom - 1 : Math.max(lastUid, (client.mailbox.uidNext || 1) - 1);
     db.prepare(`
       INSERT INTO inbox_folders (store_id, role, path, uidvalidity, last_uid) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(store_id, role) DO UPDATE SET path = excluded.path, uidvalidity = excluded.uidvalidity, last_uid = excluded.last_uid
@@ -210,9 +219,22 @@ async function syncFolder(client, box, role, path, historical) {
   }
 }
 
+function recordSkip(storeId, role, uid, error) {
+  return db.prepare(`
+    INSERT INTO inbox_skipped (store_id, role, uid, attempts, error) VALUES (?, ?, ?, 1, ?)
+    ON CONFLICT(store_id, role, uid) DO UPDATE SET attempts = attempts + 1, error = excluded.error, updated_at = datetime('now')
+    RETURNING attempts
+  `).get(storeId, role, uid, error).attempts;
+}
+
 function settings(storeId) {
+  return db.prepare('SELECT * FROM inbox_mailboxes WHERE store_id = ?').get(storeId)
+    || { store_id: storeId, signature: config.SIGNATURES[storeId] || '', notify: 1 };
+}
+
+/** Create the settings row before something is written to it. */
+function ensureMailbox(storeId) {
   db.prepare('INSERT OR IGNORE INTO inbox_mailboxes (store_id, signature) VALUES (?, ?)').run(storeId, config.SIGNATURES[storeId] || '');
-  return db.prepare('SELECT * FROM inbox_mailboxes WHERE store_id = ?').get(storeId);
 }
 
 const inFlight = new Map();
@@ -222,6 +244,7 @@ function syncMailbox(storeId, { manual = false } = {}) {
   if (inFlight.has(storeId)) return inFlight.get(storeId);
   const promise = (async () => {
     const box = config.mailbox(storeId);
+    ensureMailbox(storeId);
     const s = settings(storeId);
     if (!box.configured) return { skipped: 'not_configured' };
     if (!manual && s.retry_after && s.retry_after > new Date().toISOString()) return { skipped: 'backoff' };
@@ -360,4 +383,4 @@ async function send(storeId, { to, cc, subject, text, attachments = [], replyTo 
   return { messageId: mail.messageId, warning };
 }
 
-module.exports = { syncMailbox, settings, setFlag, move, fetchAttachments, send, parseMessage, saveMessage, stripHtml };
+module.exports = { syncMailbox, settings, ensureMailbox, setFlag, move, fetchAttachments, send, parseMessage, saveMessage, stripHtml };

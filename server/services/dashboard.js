@@ -265,7 +265,7 @@ function operations(db, now, store) {
 }
 
 /** Plain rules over real numbers; each says why it fired and where to look. */
-function insights({ now, mk, cur, prev, exp, ops, goal, lastSale, monthSales }) {
+function insights({ now, mk, cur, prev, exp, ops, goal, lastSale, monthSales, synced }) {
   const out = [];
   const add = (tone, title, why, link) => out.push({ tone, title, why, link });
   const eur = v => `€${Math.round(v).toLocaleString('lt-LT')}`;
@@ -291,7 +291,10 @@ function insights({ now, mk, cur, prev, exp, ops, goal, lastSale, monthSales }) 
     add('warn', `${c.name}: ${c.daysSince} d. be užsakymų`, `Paskutinis pardavimas ${c.lastSale}.`, { store: c.id });
   }
   const never = mk.filter(c => c.country && !c.lastSale);
-  if (never.length) add('info', `${never.map(c => c.name).join(', ')}: pardavimų dar nebuvo`, 'Parduotuvė prijungta, bet apmokėtų užsakymų negauta.', { view: 'orders' });
+  const quiet = never.filter(c => synced.has(c.id));
+  const unlinked = never.filter(c => !synced.has(c.id));
+  if (quiet.length) add('info', `${quiet.map(c => c.name).join(', ')}: pardavimų dar nebuvo`, 'Užsakymai sinchronizuojami, bet apmokėtų dar negauta.', { view: 'orders' });
+  if (unlinked.length) add('warn', `${unlinked.map(c => c.name).join(', ')}: užsakymai dar nesinchronizuoti`, 'Nė karto nepavyko gauti užsakymų, todėl pardavimai nežinomi.', { view: 'orders' });
   for (const u of exp.unusual) {
     add('warn', `Išaugo išlaidos: ${u.label.toLowerCase()}`, `${u.month}: ${eur(u.value)}, o ankstesnių 3 mėn. vidurkis ${eur(u.baseline)}.`, { anchor: 'w-expenses' });
   }
@@ -353,7 +356,7 @@ async function build(db, query) {
     customers: analytics.customers(db, rows),
     heatmap: daily(mine, analytics.iso(analytics.day(now) - 364), now).map(d => [d.d, Math.round(d.net * 100) / 100]),
     operations: ops,
-    insights: insights({ now, mk, cur, prev: old, exp, ops, goal, lastSale, monthSales }),
+    insights: insights({ synced: new Set(db.prepare("SELECT DISTINCT store_id FROM sync_log WHERE status = 'success'").all().map(r => r.store_id)), now, mk, cur, prev: old, exp, ops, goal, lastSale, monthSales }),
     unallocated: store ? sum(all.filter(between(from, to)).filter(r => r.type === 'expense' && !r.storeKey), 'mbEUR') : 0,
     recent: rows.filter(sale).filter(r => r.isOrder).slice(0, 8)
       .map(r => ({ date: r.entry_date, label: r.description, store: r.storeKey, amount: r.amountEUR })),

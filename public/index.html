@@ -174,11 +174,16 @@
             <div class="mb-row" style="cursor:default"><span class="grow"><span id="user-name">admin</span><small>Mossbloom CRM</small></span></div>
             <button type="button" class="mb-row" onclick="goTo({view:'home'});setTimeout(()=>document.getElementById('mb-customize')?.click(),600)">Tinkinti apžvalgą</button>
             <button type="button" class="mb-row" onclick="goTo({view:'mail'});setTimeout(openMailSettings,500)">Pranešimų nustatymai</button>
+            <button type="button" class="mb-row" data-change-password>Keisti slaptažodį</button>
             <button type="button" class="mb-row" id="logout-btn">Atsijungti</button>
           </div>
         </div>
       </div>
     </header>
+    <div class="mb-alert" id="weak-password" role="alert" hidden>
+      <span><strong>Slaptažodis nesaugus.</strong> Naudojamas numatytasis arba per trumpas slaptažodis — pakeiskite jį dabar.</span>
+      <button type="button" class="mb-btn" data-change-password>Keisti slaptažodį</button>
+    </div>
 
     <div class="view" id="view-home" hidden></div>
 
@@ -251,6 +256,7 @@
             </thead>
             <tbody id="orders-tbody"></tbody>
           </table>
+          <button type="button" class="mb-btn ghost mb-more" id="orders-more" hidden></button>
           <div id="orders-empty" class="empty-state" hidden>
             <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div>
             <h3>No orders found</h3>
@@ -1758,6 +1764,15 @@
 <script src="/js/app.js"></script>
 <script src="/js/deals.js"></script>
 <script src="/js/expenses.js"></script>
+<dialog class="mb-dialog" id="password-dialog">
+  <form method="dialog">
+    <h2>Keisti slaptažodį</h2>
+    <label>Dabartinis slaptažodis<input type="password" name="current" autocomplete="current-password" required></label>
+    <label>Naujas slaptažodis (bent 10 simbolių)<input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
+    <label>Pakartokite naują<input type="password" name="repeat" autocomplete="new-password" minlength="10" required></label>
+    <div class="mb-dialog-actions"><button class="mb-btn ghost" value="cancel" formnovalidate>Atšaukti</button><button class="mb-btn">Pakeisti</button></div>
+  </form>
+</dialog>
 <script src="/js/accounting.js"></script>
 <script src="/js/calculator.js"></script>
 <script src="/js/production.js"></script>

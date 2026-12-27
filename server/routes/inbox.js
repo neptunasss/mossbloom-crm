@@ -38,7 +38,7 @@ router.get('/mailboxes', (req, res) => {
 
 router.patch('/mailboxes/:store', (req, res) => {
   if (!config.mailbox(req.params.store)) return res.status(404).json({ error: 'Nežinoma dėžutė' });
-  inbox.settings(req.params.store);
+  inbox.ensureMailbox(req.params.store);
   const { signature, notify } = req.body;
   if (signature !== undefined) db.prepare('UPDATE inbox_mailboxes SET signature = ? WHERE store_id = ?').run(String(signature), req.params.store);
   if (notify !== undefined) db.prepare('UPDATE inbox_mailboxes SET notify = ? WHERE store_id = ?').run(notify ? 1 : 0, req.params.store);

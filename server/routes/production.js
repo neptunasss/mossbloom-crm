@@ -11,7 +11,7 @@ const {
   fixBlankCountries,
 } = require('../services/production-queue');
 
-const STAGES = ['gauta', 'gaminama', 'paruosta', 'issista', 'pristatyta'];
+const STAGES = ['gauta', 'gaminama', 'paruosta', 'issista', 'pristatyta', 'atsaukta'];
 
 // GET /api/production — all items grouped by stage
 router.get('/', requireAuth, (req, res) => {
@@ -44,6 +44,9 @@ router.patch('/:id', requireAuth, (req, res) => {
   const fields = [];
   const vals   = [];
   if (stage        !== undefined) { fields.push('stage = ?');        vals.push(stage); }
+  // moving a card to delivered by hand records when that happened
+  if (stage === 'pristatyta') fields.push("delivered_at = COALESCE(delivered_at, datetime('now'))");
+  else if (stage !== undefined) fields.push('delivered_at = NULL');
   if (notes        !== undefined) { fields.push('notes = ?');        vals.push(notes); }
   if (product_name !== undefined) { fields.push('product_name = ?'); vals.push(product_name); }
   if (due_date     !== undefined) { fields.push('due_date = ?');     vals.push(due_date); }

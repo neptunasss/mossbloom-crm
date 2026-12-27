@@ -118,6 +118,21 @@ const MIGRATIONS = [
       PRIMARY KEY (scope, key)
     );
   `)],
+
+  // Production cards are identified by store + order + line; rates are kept per day
+  ['007_integrity', db => db.exec(`
+    ALTER TABLE production_queue ADD COLUMN line_item_id INTEGER;
+    ALTER TABLE production_queue ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE production_queue ADD COLUMN delivered_at TEXT;
+    CREATE UNIQUE INDEX idx_production_line ON production_queue(store_id, order_id, line_item_id) WHERE line_item_id IS NOT NULL;
+    CREATE TABLE fx_rates (date TEXT NOT NULL, currency TEXT NOT NULL, rate REAL NOT NULL, PRIMARY KEY (date, currency));
+    CREATE TABLE inbox_skipped (
+      store_id TEXT NOT NULL, role TEXT NOT NULL, uid INTEGER NOT NULL,
+      attempts INTEGER DEFAULT 0, error TEXT, updated_at TEXT DEFAULT (datetime('now')),
+      PRIMARY KEY (store_id, role, uid)
+    );
+    ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1;
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

@@ -110,6 +110,7 @@ function renderProdCard(c) {
     ? `<img class="prod-card-img" src="${escHtml(c.product_image)}" alt="" loading="lazy">`
     : `<div class="prod-card-img prod-card-img-placeholder"><i data-lucide="leaf"></i></div>`;
 
+  const qtyHtml = c.quantity > 1 ? `<span class="prod-card-size">× ${c.quantity} vnt.</span>` : '';
   const sizeHtml = c.product_size
     ? `<span class="prod-card-size">${escHtml(c.product_size)}</span>`
     : '';
@@ -122,7 +123,7 @@ function renderProdCard(c) {
   ${imgHtml}
   <div class="prod-card-body">
     <div class="prod-card-name">${escHtml(c.product_name || 'Produktas')}</div>
-    ${sizeHtml}
+    ${sizeHtml}${qtyHtml}
     <div class="prod-card-meta">
       <span class="prod-card-flag">${escHtml(c.country_flag || '')}</span>
       <span class="prod-card-store-badge">${badge.label}</span>
