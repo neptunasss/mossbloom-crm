@@ -19,19 +19,22 @@ const CARRIERS = /(^|\.)(dpd|omniva|lpexpress|postlt|post\.lt|postnord|gls-group
 const PHISHING = [
   /(gesetzlich erforderlich|legally required)[\s\S]{0,400}(daten|data)|persönlichen daten zu (über)?prüfen/i,
   /(tilbagebetaling|rückerstattung|terugbetaling|remboursement|your refund)[\s\S]{0,600}(log ind|log in|anmelden|inloggen|connectez|udbetaling)/i,
-  /zahlung aktualisieren|sichern sie ihren .{0,20}plan|inkassovarsel|verify your account|account has been suspended/i,
+  /zahlung aktualisieren|sichern sie ihren .{0,20}plan|inkassovarsel|verify your account|account has been suspended|unsuccessful payment/i,
+  /(policy|copyright) violation|(page|account) review request|securego/i,
+  /(volksbank|consorbank|sparkasse|swedbank|luminor|nordea|danske bank)[^\n]{0,80}(wartung|sicherheit|security|aktualisier)/i,
 ];
 const UNSUBSCRIBE = /unsubscri|abmelden|abbestellen|keine weiteren nachrichten|afmeld|uitschrijven|désabonn|se désinscrire|atsisakyti (naujienlaišk|prenumerat)|avregistrera|avprenumerera|atteikties|opt[ -]?out|don't want to (hear|receive)/i;
-const OFFER = /\bseo\b|google (ranking|top page|first page)|top (page|rank)|web ?(site|shop)? ?(design|development|ideas|redesign)|app development|backlinks?|guest post|video ?(ad|reklam|werbung)|videoreklam|social media (marketing|management)|e-?mail[ -]marketing|marketing (agency|bureau|agentur)|virtual assistant|lead generation|boost (your )?(sales|traffic)|more (sales|customers)|mehr (umsatz|kunden|verkäufe)|flere (salg|kunder)|meer (te )?verko(pen|op)|plus de ventes|generate \$|for your store[^.]{0,40}commission|we (are|'re) (a )?(leading )?(manufacturer|factory|supplier)|(manufacturer|factory) (of|in) |source practical|buyer (invitation|list)|exhibition|trade ?show|sample kit|\bbei chatgpt\b|eure mails ab/i;
+const OFFER = /\bseo\b|google (ranking|top page|first page)|top (page|rank)|web ?(site|shop)? ?(design|development|ideas|redesign)|app development|backlinks?|guest post|video ?(ad|reklam|werbung)|videoreklam|social media (marketing|management)|e-?mail[ -]marketing|marketing (agency|bureau|agentur)|virtual assistant|lead generation|boost (your )?(sales|traffic)|more (sales|customers)|mehr (umsatz|kunden|verkäufe)|flere (salg|kunder)|meer (te )?verko(pen|op)|plus de ventes|generate \$|for your store[^.]{0,40}commission|we (are|'re) (a )?(leading )?(manufacturer|factory|supplier)|(manufacturer|factory) (of|in) |source practical|buyer (invitation|list)|exhibition|trade ?show|sample kit|\bbei chatgpt\b|eure mails ab|conversion|organi(c|sches) (growth|wachstum)|youtube[ -]?(partner|growth)|online reputation|more leads|right person|are you the owner|who is (responsible|in charge)|er du (den )?ansvarlig|ansprechpartner|daugiau (pardavimų|klientų|užsakymų)|artificial (trees|plants|flowers)|panel (range|options)|source manufacturers/i;
 const PITCH = [
   /i (came across|found|visited) your (store|shop|website|site)|ich (bin|habe) .{0,40}(gestoßen|entdeckt)|jeg (har kigget|faldt over)|ik kwam .{0,40} tegen|je suis tombé|aptikau jūsų/i,
   /your (store|shop|website)|eure[nm]? (shop|seite)|jeres (webshop|hjemmeside)|jullie (webshop|website)|jūsų (parduotuv|svetain)/i,
   /samarbejde|zusammenarbeit|samenwerking|partnership|collaborat|bendradarbiav|sadarbīb/i,
   /quick question|kurze frage|calendly|book a (call|meeting)|just following up|empfänger|newsletter/i,
 ];
-const INTENT = /forespørg|tilbud|angebot (anfragen|für)|anfrage|demande|devis|offerte|aanvraag|price|quote|quotation|how much|kain(a|os|ų)|pasiūlym|užsakyti|norėč|domina|cena|piedāvāj|pris(et|er)?\b|offert|moss ?wall|mosvæg|mosbilled|mooswand|moosbild|mosschilder|mosmuur|moswand|tableau végétal|mur végétal|samanų|samanos|sūnu|mossvägg|mossa\b|akustik/i;
+const INTENT = /forespørg|tilbud|angebot (anfragen|für)|anfrage|demande|devis|offerte|aanvraag|price|quote|quotation|how much|kain(a|os|ų)|pasiūlym|užsakyti|norėč|domina|cena|piedāvāj|pris(et|er)?\b|offert|moss ?wall|mosvæg|mosbilled|mooswand|moosbild|mosschilder|mosmuur|moswand|tableau végétal|mur végétal|samanų|samanos|sūnu|mossvägg|mossa\b|akustik|paveiksl|vazon|logotip|kompozicij|gamyb/i;
 const DIMENSIONS = /\b\d+([.,]\d+)?\s?(m|cm|mm)?\s?[x×]\s?[a-zæø]?\s?\d+([.,]\d+)?\s?(m|cm|mm)\b|\bø\s?\d{2,3}\s?cm|specialmål|sondermaß|nach maß|op maat|sur mesure|individual(us|ų|iais)? (užsakym|matmen)|custom (size|made|design)|special size|specialmått/i;
 const CUSTOM_FORM = /nach maß|sur mesure|specialmål|op maat|custom|individual|pagal užsakym|pēc pasūtījuma|specialmått|anfrage|demande|forespørg|aanvraag|užklaus/i;
+const ORDER_NOTICE = /#\s?\d{2,}|\(\d{3,}\)|\border\b|užsakym|\bordre\b|bestell|bestelling|bestilling|commande|pasūtīj/i;
 const SUPPLIER = /purchase order|\bPO\s?#?\d{2,}|proforma|pro forma|packing list|delivery note|vores ordre|our order/i;
 const SHIPPING = /tracking|shipment|parcel|siunt(a|os|ą)|pristaty|sendung|paket|forsendelse|pakke|colis|zending|delivery (update|notification)/i;
 
@@ -47,7 +50,13 @@ function senderOf(m) {
 /** Everything that is looked up once per run, not once per message. */
 function context() {
   const set = sql => new Set(db.prepare(sql).all().map(r => lower(r.v)).filter(Boolean));
+  // a company we have written to is a relationship, whoever there writes next
+  const answered = new Set();
+  for (const r of db.prepare("SELECT to_list FROM inbox_messages WHERE direction = 'out'").all()) {
+    for (const a of JSON.parse(r.to_list)) if (!FREE_MAIL.test(domainOf(a.email))) answered.add(domainOf(a.email));
+  }
   return {
+    answered,
     own: ownDomains(),
     rules: db.prepare('SELECT * FROM inbox_rules').all(),
     outreachDomains: set('SELECT domain AS v FROM outreach_domains'),
@@ -86,14 +95,17 @@ function categorize(messages, ctx = context()) {
   if (ctx.warmupIds.has(lower(m.message_id)) || ctx.outreachDomains.has(domain) || ctx.outreachAddresses.has(email)) {
     return ['warmup', 'Pašto dėžučių apšildymo laiškas iš aktyvios klientų paieškos'];
   }
-  if (ctx.own.has(domain)) {
-    if (m.automated === 'woocommerce') return ['order', 'Parduotuvės pranešimas apie užsakymą'];
+  // sent by one of the shops: an order notice, a website form (customer in Reply-To) or a system mail
+  if (ctx.own.has(domainOf(m.from_email))) {
+    if (m.automated === 'woocommerce' || ORDER_NOTICE.test(subject)) return ['order', 'Parduotuvės pranešimas apie užsakymą'];
     if (CUSTOM_FORM.test(subject)) return ['custom', 'Individualaus užsakymo forma iš svetainės'];
-    return ['auto', 'Automatinis parduotuvės laiškas'];
+    if (ctx.own.has(domain)) return ['auto', 'Automatinis parduotuvės laiškas'];
   }
 
-  const engaged = replied || allow || ctx.known.has(email);
-  if (CARRIERS.test(domain)) return ['order', 'Siuntų tarnybos pranešimas'];
+  const engaged = replied || allow || ctx.known.has(email) || ctx.answered.has(domain);
+  if (CARRIERS.test(domain)) {
+    return UNSUBSCRIBE.test(body) ? ['auto', 'Siuntų tarnybos naujienlaiškis'] : ['order', 'Siuntų tarnybos pranešimas'];
+  }
   if (!engaged) {
     if (PHISHING.some(re => re.test(text))) return ['spam', 'Įtartinas laiškas: prašo patvirtinti duomenis ar mokėjimą'];
     const offer = OFFER.test(text);
@@ -113,7 +125,6 @@ function categorize(messages, ctx = context()) {
   if (DIMENSIONS.test(text)) return ['custom', 'Nurodyti matmenys ar nestandartinis gaminys'];
   const company = !FREE_MAIL.test(domain);
   if (INTENT.test(text)) return company ? ['b2b', 'Užklausa iš įmonės domeno'] : ['customer', 'Pirkėjo užklausa'];
-  if (engaged && company) return ['supplier', 'Susirašinėjimas su įmone be pirkimo užklausos'];
   return ['customer', 'Neatpažinta — palikta matomoje vietoje'];
 }
 

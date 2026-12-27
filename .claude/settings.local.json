@@ -39,7 +39,26 @@
       "Bash(Select-Object Name, PSIsContainer)",
       "Bash(Format-Table -AutoSize)",
       "Bash(Sort-Object)",
-      "Bash(railway status *)"
+      "Bash(railway status *)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\PCBOX\\\\Documents\\\\mossbloom-crm\\\\server\" -Recurse -File | Where-Object { $_.Extension -in '.js', '.json' } | Select-Object FullName)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\PCBOX\\\\Documents\\\\mossbloom-crm\\\\public\" -Recurse -File | Where-Object { $_.Extension -in '.html', '.js' } | Select-Object FullName)",
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\PCBOX\\\\Documents\\\\mossbloom-crm\\\\public\" -Recurse -File | Where-Object { $_.Extension -eq '.css' } | Select-Object FullName)",
+      "Bash(git -C C:/Users/PCBOX/Documents/mossbloom-crm status)",
+      "Bash(git -C C:/Users/PCBOX/Documents/mossbloom-crm log --oneline -3)",
+      "Bash(git *)",
+      "Bash(dir C:/Users/PCBOX/Documents/mossbloom-crm/data/)",
+      "Bash(sqlite3 --version)",
+      "Bash(npm view *)",
+      "WebSearch",
+      "WebFetch(domain:docs.railway.com)",
+      "PowerShell(Get-CimInstance *)",
+      "Bash(command -v railway)",
+      "Bash(railway whoami *)",
+      "Bash(railway *)",
+      "Bash(command -v jq)",
+      "Bash(PORT=3002 node server/index.js)",
+      "Bash(bash test_outreach.sh)",
+      "Bash(echo \"TEST SCRIPT EXIT CODE: $?\")"
     ]
   }
 }
