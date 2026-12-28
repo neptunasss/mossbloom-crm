@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Produktai (2026-12-28) — committed, not deployed
+## Operational upgrade, phase 2: Produktai (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Catalogue read from each connected shop (never written back): products, sizes, frame variants, prices, stock, pictures, tax setting and currency. Daily job plus a button.
@@ -21,6 +21,9 @@
 ### Still to do
 - Kainodara still uses the old price table. Localised names are shown per shop listing, not edited here. mossbloom.se and .lv are not connected.
 
+### Deployment status
+Deployed after a backup; migration 011 applied; integrity ok, existing row counts unchanged. First sync read bloom.lt, dk, de, nl and fr: 20 standard products, all with a starting cost.
+
 ## Operational upgrade, phase 2: Gamyba (2026-12-28) — deployed 2026-12-28
 
 ### Completed
@@ -39,7 +42,7 @@
 
 ### Deployment status
 Deployed to Railway on 2026-12-28 after a backup; migration 010 applied; integrity ok and row counts unchanged; all five connected stores synced.
-A follow-up fix (customer name from the shipping address; options on cards made before line ids) is committed locally and not yet pushed.
+The follow-up fix for older cards was deployed the same day.
 
 ### Not verified
 - The printed page itself (only its content and the print call were checked).
