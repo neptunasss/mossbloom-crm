@@ -211,6 +211,13 @@ const MIGRATIONS = [
       saved_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (quote_id, version)
     );
   `)],
+
+  ['013_classification_history', db => db.exec(`
+    CREATE TABLE classification_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, summary TEXT NOT NULL, data TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')), undone_at TEXT
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

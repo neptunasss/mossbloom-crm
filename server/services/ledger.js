@@ -33,7 +33,7 @@ function wcAmounts(totalRaw, data) {
     || (order.meta_data || []).some(m => /is_vat_exempt$/.test(m.key) && m.value === 'yes'));
   const estimated = !zeroRated && !(tax > 0 && total > 0);
   const vat = estimated ? inclusiveVat(gross, VAT_DEFAULT) : total > 0 ? tax * (gross / total) : 0;
-  return { gross, vat, estimated, refunded: total - gross, items: order.line_items || [] };
+  return { gross, vat, estimated, vatSource: estimated ? 'estimated' : zeroRated ? 'zero' : 'shop', refunded: total - gross, items: order.line_items || [] };
 }
 
 function row(rate, base, gross, vat, currency) {
@@ -62,7 +62,7 @@ function wcRows(db, rate, from, to, marginFor) {
       store_id: o.store_id, storeKey: o.store_id, reference_id: String(o.order_id),
       description: `#${o.order_id} — ${o.customer_name || ''}`.replace(/ — $/, ''),
       category: 'Pardavimai', notes: o.status, entry_date: o.date_created.slice(0, 10),
-      paid: PAID_STATUSES.includes(o.status), isOrder: true, estimatedVat: a.estimated,
+      paid: PAID_STATUSES.includes(o.status), isOrder: true, estimatedVat: a.estimated, vatSource: a.vatSource,
     }, a.gross, a.vat, o.currency), marginFor(`wc-${o.store_id}-${o.order_id}`, a.items));
   }).filter(r => r.amount > 0 && (PAID_STATUSES.includes(r.notes) || UNPAID_STATUSES.includes(r.notes)));
 }
@@ -75,6 +75,7 @@ function b2bRows(db, rate, from, to, marginFor) {
     reference_id: String(o.id), description: o.customer_name, category: 'Pardavimai',
     notes: o.has_invoice ? 'SF išrašyta' : '', entry_date: o.order_date,
     paid: o.status === 'paid', isOrder: true,
+    vatSource: o.vat_rate === 0 ? 'zero' : o.vat_rate != null && o.vat_rate !== VAT_DEFAULT ? 'shop' : 'estimated',
   }, o.amount, inclusiveVat(o.amount, o.vat_rate ?? VAT_DEFAULT), o.currency || 'EUR'), marginFor(`b2b-${o.id}`)));
 }
 
@@ -97,7 +98,7 @@ function dealRows(db, rate, from, to, marginFor) {
     id: `deal-${d.id}`, type: 'income', source: 'sandoriai', store_id: d.store_id, storeKey: d.store_id,
     reference_id: String(d.id), description: d.description ? `${d.customer_name} — ${d.description}` : d.customer_name,
     category: 'Pardavimai', notes: '', entry_date: d.deal_date || d.created_at.slice(0, 10),
-    paid: true, isOrder: true,
+    paid: true, isOrder: true, vatSource: 'estimated',
   }, d.amount, inclusiveVat(d.amount, VAT_DEFAULT), d.currency || 'EUR'), marginFor(`deal-${d.id}`)));
 }
 
@@ -120,7 +121,7 @@ function entryRows(db, rate, from, to, marginFor) {
     const duplicate = manual && !!(expense ? inSheet : inB2b).get(e.entry_date, e.amount);
     const base = { ...e, paid: true, isOrder: false, deletable: manual, duplicate };
     if (!expense) {
-      return withCost(row(rate, { ...base, storeKey: e.store_id || '' }, e.amount, inclusiveVat(e.amount, VAT_DEFAULT), e.currency || 'EUR'),
+      return withCost(row(rate, { ...base, storeKey: e.store_id || '', vatSource: 'estimated' }, e.amount, inclusiveVat(e.amount, VAT_DEFAULT), e.currency || 'EUR'),
         marginFor(`manual-${e.id}`));
     }
     const c = classification.classify(e, rules);

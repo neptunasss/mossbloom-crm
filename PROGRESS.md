@@ -1,5 +1,27 @@
 # Progress
 
+## Operational upgrade, phase 2: Apskaita (2026-12-28) — not deployed
+
+### Completed
+- Seven tabs: financial summary, cash flow, income, expenses, unclassified expenses, VAT and taxes, monthly reports. Period and store choice shared; CSV per period and per month.
+- Panels that repeated the dashboard (today, forecast, pipeline, latest orders, sources) are gone, with the code that fed them.
+- Classification: bulk assign, preview of a rule before saving, manual choice always wins, history of the last 30 actions with undo. Undo never overwrites a newer choice.
+- VAT: stated by the shop, a real 0 %, and assumed 21 % (no data) are shown apart, per store, with the lists behind them. VAT and profit tax payments listed.
+
+### Database changes
+- 013_classification_history. A backup is taken first. The Google Sheet is only read.
+
+### Test results
+- `npm test`: 64 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### For the accountant
+- Purchase (deductible) VAT is not recorded anywhere, so this is not a VAT return.
+- The old page said VAT is due by the 15th; that line was removed. Confirm the real date (usually the 25th).
+- B2B payments carry 21 % by default, so they count as assumed unless another rate was set.
+
+### Still to do
+- Dates in lists still use the shared English month names (Lithuanian pass).
+
 ## Operational upgrade, phase 2: Kainodara (2026-12-28) — deployed 2026-12-28
 
 ### Completed

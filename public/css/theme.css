@@ -703,3 +703,29 @@ button.gm-tile:hover { background: var(--mb-raise); }
   .kn-line .kn-desc { grid-column: 1 / -1; }
   .kn-rate { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── Apskaita ───────────────────────────────────────────────────────────── */
+#ap-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#ap-content[aria-busy="true"] { opacity: .6; }
+.ap-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.ap-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); }
+.ap-stat span, .ap-stat small { font-size: 12px; color: var(--mb-text-3); }
+.ap-stat strong { font-size: 20px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ap-good { color: var(--mb-lime); } .ap-warn { color: var(--mb-amber); } .ap-bad { color: #ff9d97; }
+.ap-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ap-head h3 { margin: 0; font-size: 14px; }
+.kn-card summary { cursor: pointer; font-size: 13.5px; min-height: 24px; }
+.ap-chart { position: relative; height: 260px; min-width: 0; }
+.ap-text { display: block; overflow-wrap: anywhere; }
+.ap-table .gm-card-order { display: block; }
+.ap-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ap-check { width: 18px; height: 18px; accent-color: var(--mb-lime); }
+.ap-wide { flex: 1; min-width: 0; }
+.ap-bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px; gap: 10px; align-items: center; font-size: 13px; color: var(--mb-text-2); }
+.ap-bar i { display: block; height: 8px; border-radius: 4px; background: var(--mb-lime); }
+.ap-bar strong { text-align: right; color: var(--mb-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+#ap-preview { display: flex; flex-direction: column; gap: 8px; }
+#ap-preview:empty { display: none; }
+.kn-card .gm-grid > .gm-btn { align-self: end; }
+@container (max-width: 640px) { .ap-bar { grid-template-columns: minmax(0, 1fr) auto; } .ap-bar i { grid-column: 1 / -1; order: 3; } }
+.gm-toolbar[hidden] { display: none; }

@@ -9,19 +9,9 @@ const ledger           = require('../services/ledger');
 const jobs             = require('../services/jobs');
 const classification   = require('../services/classification');
 const margins          = require('../services/margins');
+const finance          = require('../services/finance');
 
 const STORE_NAME = { ...stats.STORE_NAME, b2b: 'B2B' };
-
-// ── Today's activity + alerts ─────────────────────────────────────────────────
-// GET /api/accounting/today
-router.get('/today', requireAuth, async (req, res) => {
-  try {
-    const data = await stats.buildTodayData(db);
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
 
 // ── Dashboard (stats, chart, stores, transactions) ───────────────────────────
 // GET /api/accounting/dashboard?period=this_month|last_month|...&from=&to=&type=&category=&store_id=
@@ -34,31 +24,6 @@ router.get('/dashboard', requireAuth, async (req, res) => {
     console.error('[acct-dashboard] error:', err.message);
     res.status(500).json({ error: err.message });
   }
-});
-
-// ── Summary bar ────────────────────────────────────────────────────────────────
-// GET /api/accounting/summary?month=YYYY-MM&store_id=
-
-router.get('/summary', requireAuth, async (req, res) => {
-  const month = req.query.month || stats.today().slice(0, 7);
-  const rate  = await fx.getDkkPerEur();
-
-  let rows = ledger.getRows(db, rate, `${month}-01`, `${month}-31`);
-  if (req.query.store_id) rows = rows.filter(r => stats.matchesStoreFilter(r, req.query.store_id));
-  const t = ledger.summarize(rows);
-  res.json({ ...t, rate, month });
-});
-
-// ── P&L chart — last 12 calendar months ───────────────────────────────────────
-// GET /api/accounting/chart
-
-router.get('/chart', requireAuth, async (req, res) => {
-  const rate = await fx.getDkkPerEur();
-  const data = stats.buildChartMonths(db, rate).map(({ month, incomeEUR, expensesEUR }) => ({
-    month, incomeEUR, expensesEUR,
-  }));
-
-  res.json({ months: data, rate });
 });
 
 // ── CSV export ─────────────────────────────────────────────────────────────────
@@ -176,26 +141,60 @@ router.post('/classify', requireAuth, (req, res) => {
   const c = choice(req.body);
   if (c.error) return res.status(400).json({ error: c.error });
   if (!ids.length) return res.status(400).json({ error: 'Nepasirinkta nė viena išlaida' });
-  const update = db.prepare("UPDATE accounting_entries SET biz = ?, biz_share = ?, cost_kind = ? WHERE id = ? AND type = 'expense'");
-  const updated = db.transaction(() => ids.reduce((n, id) => n + update.run(c.biz, c.share, c.kind, id).changes, 0))();
-  res.json({ updated });
+  res.json({ updated: finance.classify(db, ids, c) });
 });
 
 router.get('/rules', requireAuth, (req, res) => res.json({ rules: classification.loadRules(db) }));
 
+/** The rule described by a request body, or an error message */
+function ruleFrom(body) {
+  const c = choice(body);
+  if (c.error || !c.biz) return { error: c.error || 'Pasirinkite priskyrimą' };
+  const category = String(body.category || '');
+  const text = String(body.text || '').trim().slice(0, 200);
+  if (!category && !text) return { error: 'Nurodykite kategoriją arba aprašymo tekstą' };
+  const date = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+  return { rule: { category, text, date_from: date(body.date_from), date_to: date(body.date_to), biz: c.biz, share_pct: c.share, cost_kind: c.kind } };
+}
+
+router.post('/rules/preview', requireAuth, (req, res) => {
+  const { rule, error } = ruleFrom(req.body);
+  if (error) return res.status(400).json({ error });
+  res.json(finance.previewRule(db, rule));
+});
+
 router.post('/rules', requireAuth, (req, res) => {
-  const c = choice(req.body);
-  if (c.error || !c.biz) return res.status(400).json({ error: c.error || 'Pasirinkite priskyrimą' });
-  const { category = '', text = '', date_from = '', date_to = '' } = req.body;
-  if (!category && !String(text).trim()) return res.status(400).json({ error: 'Nurodykite kategoriją arba aprašymo tekstą' });
-  const r = db.prepare('INSERT INTO expense_rules (category, text, date_from, date_to, biz, share_pct, cost_kind) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(category, String(text).trim(), date_from, date_to, c.biz, c.share, c.kind);
-  res.status(201).json({ id: r.lastInsertRowid });
+  const { rule, error } = ruleFrom(req.body);
+  if (error) return res.status(400).json({ error });
+  res.status(201).json({ id: finance.addRule(db, rule) });
 });
 
 router.delete('/rules/:id', requireAuth, (req, res) => {
-  db.prepare('DELETE FROM expense_rules WHERE id = ?').run(parseInt(req.params.id));
+  finance.deleteRule(db, parseInt(req.params.id));
   res.json({ success: true });
+});
+
+router.get('/history', requireAuth, (req, res) => res.json({ history: finance.history(db) }));
+
+router.post('/history/:id/undo', requireAuth, (req, res) => {
+  const result = finance.undo(db, parseInt(req.params.id));
+  if (!result) return res.status(404).json({ error: 'Šis veiksmas jau atšauktas arba nerastas' });
+  res.json(result);
+});
+
+// ── VAT and monthly reports ────────────────────────────────────────────────────
+router.get('/vat', requireAuth, async (req, res) => {
+  const rate = await fx.getDkkPerEur();
+  const period = stats.resolvePeriod(req.query);
+  let rows = ledger.getRows(db, rate, period.from, period.to);
+  if (req.query.store_id) rows = rows.filter(r => stats.matchesStoreFilter(r, req.query.store_id));
+  res.json({ period, ...finance.vatReport(rows) });
+});
+
+router.get('/monthly', requireAuth, async (req, res) => {
+  const rate = await fx.getDkkPerEur();
+  const year = /^\d{4}$/.test(req.query.year || '') ? req.query.year : stats.today().slice(0, 4);
+  res.json({ year, months: finance.monthly(db, rate, year, req.query.store_id || '', stats.today()) });
 });
 
 // ── Gross margin ───────────────────────────────────────────────────────────────

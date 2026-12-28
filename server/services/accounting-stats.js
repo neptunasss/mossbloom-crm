@@ -7,7 +7,6 @@ const margins = require('./margins');
 const { STORES } = ledger;
 const STORE_NAME = Object.fromEntries(STORES.map(s => [s.id, s.name]));
 const STORE_ROWS = [...STORES.map(s => ({ id: s.id, name: s.name })), { id: 'b2b', name: 'B2B' }];
-const ANNUAL_TARGET = 100000;
 
 const pad = n => String(n).padStart(2, '0');
 const toDateStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -157,35 +156,6 @@ function expensesByCategory(rows) {
   return { estimated: make(r => r.costKind === 'operating'), cash: make(() => true) };
 }
 
-function buildForecast(db, rate) {
-  const now = today();
-  const d = parseDate(now);
-  const monthFrom = `${now.slice(0, 7)}-01`;
-  const month = ledger.summarize(ledger.getRows(db, rate, monthFrom, now));
-  const year = ledger.summarize(ledger.getRows(db, rate, `${now.slice(0, 4)}-01-01`, now));
-  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  const daysPassed = d.getDate();
-  const projected = (month.incomeEUR / daysPassed) * daysInMonth;
-  // the same yearly target the dashboard uses
-  let annualTarget = ANNUAL_TARGET;
-  try { annualTarget = Number(JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'ui_prefs'").get()?.value || '{}').targets?.[now.slice(0, 4)]) || ANNUAL_TARGET; } catch {}
-  const targetMonthly = annualTarget / 12;
-  const gapToTarget = projected - targetMonthly;
-  let action = 'Tikslas pasiektas!';
-  if (gapToTarget < -3000) action = 'Reikia didelio B2B užsakymo';
-  else if (gapToTarget < -1000) action = 'Reikia 2-3 papildomų užsakymų';
-  else if (gapToTarget < 0) action = 'Arti tikslo, dar vienas užsakymas';
-  return {
-    month,
-    revenueNow: month.incomeEUR, daysPassed, daysInMonth,
-    daysPct: Math.round((daysPassed / daysInMonth) * 100),
-    projected, yearlyPace: projected * 12, targetMonthly, gapToTarget, action,
-    annualTarget, yearRevenue: year.incomeEUR,
-  };
-}
-
-const LT_MONTH_GEN = ['sausio', 'vasario', 'kovo', 'balandžio', 'gegužės', 'birželio', 'liepos', 'rugpjūčio', 'rugsėjo', 'spalio', 'lapkričio', 'gruodžio'];
-
 async function buildDashboard(db, query) {
   const rate = await fx.getDkkPerEur();
   const period = resolvePeriod(query);
@@ -199,9 +169,6 @@ async function buildDashboard(db, query) {
   const old = ledger.summarize(prevRows);
   const block = key => statBlock(cur[key], old[key]);
   const all = ledger.summarize(allRows);
-
-  const forecast = buildForecast(db, rate);
-  const nextMonth = (parseDate(today()).getMonth() + 1) % 12;
 
   const stats = {
     income: block('incomeEUR'),
@@ -222,16 +189,7 @@ async function buildDashboard(db, query) {
     avgOrder: block('avgOrderEUR'),
     roi: block('roiPct'),
     outstanding: block('outstandingEUR'),
-    // VAT on this month's sales; input VAT on purchases is not recorded
-    pvm: {
-      surinktinas: forecast.month.vatEUR,
-      sumoketas: forecast.month.vatPaidEUR,
-      moketi: forecast.month.vatEUR,
-      dueLabel: `Mokėti iki ${LT_MONTH_GEN[nextMonth]} 15`,
-    },
   };
-  forecast.avgOrder = cur.avgOrderEUR;
-  delete forecast.month;
 
   const { type, category, store_id } = query;
   let entries = allRows;
@@ -239,39 +197,11 @@ async function buildDashboard(db, query) {
   if (category) entries = entries.filter(e => e.category === category);
   if (store_id) entries = entries.filter(e => matchesStoreFilter(e, store_id));
 
-  const pipelineDeals = db.prepare(`
-    SELECT id, customer_name, description, amount, currency, status FROM custom_deals
-    WHERE status NOT IN ('won', 'lost') ORDER BY amount DESC LIMIT 5
-  `).all();
-
-  const recentOrders = [
-    ...db.prepare(`
-      SELECT store_id, CAST(order_id AS TEXT) AS order_id, customer_name, customer_email, total, currency, date_created
-      FROM orders_cache WHERE (hidden IS NULL OR hidden = 0) ORDER BY date_created DESC LIMIT 5
-    `).all(),
-    ...db.prepare(`
-      SELECT 'b2b' AS store_id, CAST(id AS TEXT) AS order_id, customer_name, customer_email,
-             CAST(amount AS TEXT) AS total, currency, order_date AS date_created
-      FROM b2b_orders WHERE status IN ('paid','pending') ORDER BY order_date DESC LIMIT 5
-    `).all(),
-  ].sort((a, b) => b.date_created.localeCompare(a.date_created)).slice(0, 5)
-    .map(o => ({ ...o, is_b2b: o.store_id === 'b2b', amountEUR: fx.toEur(parseFloat(o.total) || 0, o.currency, rate, o.date_created) ?? 0 }));
-
-  const validOrders = `FROM orders_cache oc WHERE substr(oc.date_created, 1, 10) BETWEEN ? AND ?
-    AND oc.status NOT IN ('cancelled','refunded','failed') AND (oc.hidden IS NULL OR oc.hidden = 0)`;
-  const sourcesRows = db.prepare(`
-    SELECT os.source, COUNT(*) AS count FROM order_sources os
-    JOIN orders_cache oc ON oc.store_id = os.store_id AND CAST(oc.order_id AS TEXT) = os.order_id
-    WHERE substr(oc.date_created, 1, 10) BETWEEN ? AND ? AND oc.status NOT IN ('cancelled','refunded','failed')
-    GROUP BY os.source ORDER BY count DESC
-  `).all(period.from, period.to);
-
   return {
     rate,
     period,
     previousPeriod: prev,
     stats,
-    forecast,
     chart: { months: buildChartMonths(db, rate, query.store_id) },
     stores: buildStoreBreakdown(allRows, allPrev),
     storeProfit: buildStoreProfitBreakdown(allRows),
@@ -281,57 +211,10 @@ async function buildDashboard(db, query) {
     expensesByCategory: expensesByCategory(rows),
     entries,
     total: entries.length,
-    pipelineDeals,
-    pipelineTotal: pipelineDeals.reduce((s, d) => s + fx.toEur(d.amount, d.currency, rate), 0),
-    recentOrders,
-    sources: {
-      rows: sourcesRows,
-      totalTagged: sourcesRows.reduce((s, r) => s + r.count, 0),
-      totalOrders: db.prepare(`SELECT COUNT(*) AS c ${validOrders}`).get(period.from, period.to).c,
-    },
   };
-}
-
-async function buildTodayData(db) {
-  const rate = await fx.getDkkPerEur();
-  const now = today();
-  const d = parseDate(now);
-  const todayTotals = ledger.summarize(ledger.getRows(db, rate, now, now));
-  const alerts = [];
-
-  const lastOrder = db.prepare(`
-    SELECT MAX(substr(date_created,1,10)) AS d FROM orders_cache
-    WHERE store_id = ? AND status NOT IN ('cancelled','refunded','failed')
-  `);
-  for (const s of STORES) {
-    const last = lastOrder.get(s.id).d;
-    if (!last) continue; // a store that has never sold is not "silent"
-    const days = daysBetween(last, now) - 1;
-    if (days >= 30) alerts.push({ icon: 'alert-triangle', color: '#ff9500', bg: '#fff5e6', text: `${s.name} — ${days} dienų be užsakymų` });
-  }
-
-  const thisRows = ledger.getRows(db, rate, `${now.slice(0, 7)}-01`, now);
-  const before = previousPeriod(`${now.slice(0, 7)}-01`, now, 'this_month');
-  const lastRows = ledger.getRows(db, rate, before.from, before.to);
-  const best = STORES.map(s => ({ s, cur: sum(paidSales(thisRows, s.id)), old: sum(paidSales(lastRows, s.id)) }))
-    .filter(x => x.cur > 0 && x.old > 0 && x.cur > x.old)
-    .sort((a, b) => b.cur / b.old - a.cur / a.old)[0];
-  if (best) alerts.push({ icon: 'trending-up', color: '#34c759', bg: '#e8faf0', text: `${best.s.name} +${((best.cur / best.old - 1) * 100).toFixed(0)}% šį mėnesį` });
-
-  const forecast = buildForecast(db, rate);
-  if (d.getDate() <= 15) {
-    const last = previousPeriod(`${now.slice(0, 7)}-01`, toDateStr(new Date(d.getFullYear(), d.getMonth() + 1, 0)), 'last_month');
-    const vat = ledger.summarize(ledger.getRows(db, rate, last.from, last.to)).vatEUR;
-    alerts.push({ icon: 'clock', color: '#007aff', bg: '#e8f2ff', text: `PVM mokėtinas iki ${LT_MONTH_GEN[d.getMonth()]} 15 — €${Math.round(vat).toLocaleString('lt-LT')}` });
-  }
-  if (-forecast.gapToTarget > 500) {
-    alerts.push({ icon: 'target', color: '#ff3b30', bg: '#fff0ef', text: `Tikslo tempui reikia dar €${Math.round(-forecast.gapToTarget).toLocaleString('lt-LT')}` });
-  }
-
-  return { todayOrders: todayTotals.orderCount, todayRevenue: todayTotals.incomeEUR, alerts: alerts.slice(0, 4) };
 }
 
 module.exports = {
   STORE_NAME, STORE_ROWS, resolvePeriod, previousPeriod, storeKey, matchesStoreFilter,
-  buildDashboard, buildTodayData, buildChartMonths, today,
+  buildDashboard, buildChartMonths, today,
 };

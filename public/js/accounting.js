@@ -1,839 +1,444 @@
 'use strict';
 
-const ACCT_STORE = {
-  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { name: s.name }])),
-  b2b: { name: 'B2B' },
-};
-
-const SOURCE_BADGE = {
-  woocommerce: '<span class="acct-badge acct-badge-wc">WC</span>',
-  b2b_import:  '<span class="acct-badge acct-badge-b2b">B2B</span>',
-  b2b:         '<span class="acct-badge acct-badge-b2b">B2B</span>',
-};
-
-const CHART_MONTHS = ['Sau','Vas','Kov','Bal','Geg','Bir','Lie','Rgp','Rgs','Spa','Lap','Gru'];
-
-// Two reporting modes over the same data
-const STAT_CARDS = {
-  estimate: [
-    { key: 'netIncome',    label: 'Pajamos be PVM',                 cls: 'income',  fmt: 'eur', isXl: true },
-    { key: 'profit',       label: 'Prognozuojamas veiklos pelnas',  cls: 'profit',  fmt: 'eur', isXl: true },
-    { key: 'income',       label: 'Pardavimai su PVM',              cls: 'neutral', fmt: 'eur' },
-    { key: 'cogs',         label: 'Prognozuojama savikaina',        cls: 'neutral', fmt: 'eur', down: true },
-    { key: 'grossProfit',  label: 'Bendrasis pelnas',               cls: 'neutral', fmt: 'eur' },
-    { key: 'opex',         label: 'Veiklos sąnaudos',               cls: 'neutral', fmt: 'eur', down: true },
-    { key: 'profitMargin', label: 'Pelno marža',                    cls: 'neutral', fmt: 'pct' },
-    { key: 'unclassified', label: 'Neklasifikuotos išlaidos',       cls: 'expense', fmt: 'eur', down: true },
-    { key: 'pvm',          label: 'PVM',                            isPvm: true },
-    { key: 'orderCount',   label: 'Užsakymai',                      cls: 'neutral', fmt: 'int' },
-    { key: 'avgOrder',     label: 'Vid. užsakymas',                 cls: 'neutral', fmt: 'eur' },
-  ],
-  cash: [
-    { key: 'cashIn',        label: 'Gautos įplaukos (su PVM)',      cls: 'income',  fmt: 'eur', isXl: true },
-    { key: 'cashFlow',      label: 'Pinigų srautas',                cls: 'profit',  fmt: 'eur', isXl: true },
-    { key: 'cashOut',       label: 'Faktinės išlaidos',             cls: 'neutral', fmt: 'eur', down: true },
-    { key: 'materialsPaid', label: 'iš jų medžiagos',               cls: 'neutral', fmt: 'eur', down: true },
-    { key: 'unclassified',  label: 'Neklasifikuotos išlaidos',      cls: 'expense', fmt: 'eur', down: true },
-    { key: 'pvm',           label: 'PVM',                           isPvm: true },
-    { key: 'orderCount',    label: 'Užsakymai',                     cls: 'neutral', fmt: 'int' },
-  ],
-};
-
-let acctMode = localStorage.getItem('acct-mode') === 'cash' ? 'cash' : 'estimate';
-let acctData = null;
-let acctChart         = null;
-let acctExpensesChart = null;
-let acctChartData     = null;
-let acctChartMode  = 'eur';
-let acctEntries    = [];
-let acctSort       = { col: 'entry_date', dir: -1 };
-let acctPeriod     = 'this_month';
-let acctCustomFrom = '';
-let acctCustomTo   = '';
-let acctPeriodData = { from: '', to: '' };
-let acctLoading    = false;
-
-// ── Period helpers ────────────────────────────────────────────────────────────
-
-function periodQuery() {
-  const p = new URLSearchParams({ period: acctPeriod });
-  if (acctPeriod === 'custom' && acctCustomFrom && acctCustomTo) {
-    p.set('from', acctCustomFrom);
-    p.set('to', acctCustomTo);
-  }
-  const type     = document.getElementById('acct-type-filter')?.value;
-  const category = document.getElementById('acct-category-filter')?.value;
-  const storeId  = document.getElementById('acct-store-filter')?.value;
-  if (type)     p.set('type', type);
-  if (category) p.set('category', category);
-  if (storeId)  p.set('store_id', storeId);
-  return p;
-}
-
-function prevPeriodLabel() {
-  const labels = {
-    this_month: 'praėjusį mėnesį',
-    last_month: 'ankstesnį mėnesį',
-    this_quarter: 'praėjusį ketvirtį',
-    last_quarter: 'ankstesnį ketvirtį',
-    this_year: 'praėjusius metus',
-    custom: 'ankstesnį laikotarpį',
+// Apskaita: financial summary, cash flow, income, expenses, classification,
+// VAT and monthly reports. All figures come from the server's ledger.
+(() => {
+  const STORES = [...window.STORE_LIST.map(s => ({ id: s.id, name: s.name, color: s.color })), { id: 'b2b', name: 'B2B', color: '#8b7fd1' }];
+  const BIZ = {
+    mossbloom: 'Mossbloom — visos parduotuvės', ...Object.fromEntries(STORES.map(s => [s.id, s.id === 'b2b' ? 'Mossbloom B2B' : s.name])),
+    other: 'Kita įmonės veikla', shared: 'Bendra įmonės išlaida', unclassified: 'Neklasifikuota',
   };
-  return labels[acctPeriod] || 'ankstesnį laikotarpį';
-}
+  const KIND = { material: 'Medžiagos', operating: 'Veiklos sąnaudos', vat: 'PVM', profit_tax: 'Pelno mokestis', transfer: 'Pinigų pervedimas' };
+  const BY = { manual: 'rankiniu būdu', rule: 'pagal taisyklę', default: 'automatiškai', none: '' };
+  const SOURCE = { woocommerce: 'Parduotuvė', b2b: 'B2B lentelė', sandoriai: 'Sandoriai', google_sheets: 'Google Sheets', manual: 'Įvesta ranka' };
+  const PERIODS = [['this_month', 'Šis mėnuo'], ['last_month', 'Praėjęs mėnuo'], ['this_quarter', 'Šis ketvirtis'], ['last_quarter', 'Praėjęs ketvirtis'], ['this_year', 'Šie metai'], ['custom', 'Pasirinktos datos']];
+  const TABS = [['summary', 'Finansinė suvestinė'], ['cash', 'Pinigų srautai'], ['income', 'Pajamos'], ['expenses', 'Išlaidos'], ['unclassified', 'Neklasifikuotos išlaidos'], ['vat', 'PVM ir mokesčiai'], ['reports', 'Mėnesio ataskaitos']];
+  const MONTHS = ['Sau', 'Vas', 'Kov', 'Bal', 'Geg', 'Bir', 'Lie', 'Rgp', 'Rgs', 'Spa', 'Lap', 'Gru'];
 
-// ── Load dashboard ────────────────────────────────────────────────────────────
+  const state = {
+    tab: 'summary', period: 'this_month', from: '', to: '', store: '', data: null,
+    expenses: [], types: [], selected: new Set(), view: 'unclassified', allTime: true, rules: [], history: [], preview: null, draft: {},
+    vat: null, year: String(new Date().getFullYear()), months: [], margins: null, mbOnly: true,
+  };
+  let chart = null;
+  let seq = 0;
 
-async function loadAccounting(silent = false) {
-  if (acctLoading) return;
-  acctLoading = true;
-  const loader = document.getElementById('acct-loading');
-  if (!silent) loader.hidden = false;
+  const $ = id => document.getElementById(id);
+  const money = n => (n == null ? '—' : new Intl.NumberFormat('lt-LT', { style: 'currency', currency: 'EUR' }).format(n));
+  const num = n => Number(n || 0).toLocaleString('lt-LT', { maximumFractionDigits: 1 });
+  const option = (v, label, current) => `<option value="${esc(v)}"${String(v) === String(current) ? ' selected' : ''}>${esc(label)}</option>`;
+  const options = (map, current, first) => (first != null ? option('', first, current) : '') + Object.entries(map).map(([v, l]) => option(v, l, current)).join('');
+  const icons = () => window.lucide && lucide.createIcons();
+  const empty = text => `<p class="gm-empty gm-empty-page">${text}</p>`;
+  const stat = (label, value, note = '', tone = '') => `<div class="ap-stat"><span>${label}</span><strong class="${tone}">${value}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
+  const change = (block) => (block?.changePct == null ? 'nėra su kuo palyginti' : `${block.changePct >= 0 ? '+' : '−'}${num(Math.abs(block.changePct))} % nei ankstesnį laikotarpį`);
+  const table = (heads, rows, none) => (rows.length
+    ? `<table class="gm-table ap-table"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(cells => `<tr>${cells.map((c, i) => `<td data-label="${esc(heads[i])}"><div>${c}</div></td>`).join('')}</tr>`).join('')}</tbody></table>`
+    : empty(none));
+  const card = (title, body, note = '') => `<section class="kn-card"><div class="ap-head"><h3>${title}</h3>${note ? `<span class="gm-card-sub">${note}</span>` : ''}</div>${body}</section>`;
+  const storeName = id => STORES.find(s => s.id === id)?.name || 'Nepriskirta';
 
-  try {
-    const data = await api(`/api/accounting/dashboard?${periodQuery()}`);
-    acctData = data;
-    acctPeriodData = data.period || acctPeriodData;
-    acctChartData = data.chart.months;
-    acctEntries   = data.entries;
+  const params = () => {
+    const p = new URLSearchParams({ period: state.period });
+    if (state.period === 'custom' && state.from && state.to) { p.set('from', state.from); p.set('to', state.to); }
+    if (state.store) p.set('store_id', state.store);
+    return p;
+  };
 
-    renderRatesNote(data.rate);
-    renderMode();
-    renderForecastPanel(data.forecast, data.stats?.pvm);
-    renderPipelinePanel(data.pipelineDeals, data.pipelineTotal);
-    renderRecentOrdersPanel(data.recentOrders);
-    renderShaltiniaiPanel(data.sources);
-    renderEntries(acctEntries);
-
-    const storesPeriodEl = document.getElementById('acct-stores-period');
-    if (storesPeriodEl) storesPeriodEl.textContent = data.period.label || '';
-    document.getElementById('acct-tx-count').textContent =
-      `${data.total} sandorių · ${data.period.from} – ${data.period.to}`;
-    document.getElementById('header-count').textContent =
-      `${data.total} sandorių`;
-
-    loadTodayPanel();
-    refreshExpensePanels();
-  } catch (err) {
-    toast('Klaida: ' + err.message, 'error');
-  } finally {
-    loader.hidden = true;
-    acctLoading = false;
-  }
-}
-
-// ── Reporting mode ────────────────────────────────────────────────────────────
-
-function renderMode() {
-  document.querySelectorAll('[data-acct-mode]').forEach(b => b.classList.toggle('active', b.dataset.acctMode === acctMode));
-  if (!acctData) return;
-  renderStats(acctData.stats);
-  renderStoreProfitBreakdown(acctData.storeProfit);
-  renderExpensesChart(acctData.expensesByCategory[acctMode]);
-  renderChart(acctData.chart.months);
-  const note = document.getElementById('acct-mode-note');
-  if (!note) return;
-  let text = acctMode === 'estimate'
-    ? `Įvertinimas, ne patikrintas grynasis pelnas: savikaina skaičiuojama pagal ${acctData.marginPct}% bendrąją maržą.`
-    : 'Faktiškai gauti ir sumokėti pinigai. Atsargų pirkimai nėra to mėnesio parduotų prekių savikaina.';
-  if (acctData.unallocatedEUR) text += ` Pasirinktos parduotuvės skaičiuose nėra ${fmtEUR(acctData.unallocatedEUR)} bendrų Mossbloom išlaidų.`;
-  note.textContent = text;
-}
-
-function setAcctMode(mode) {
-  acctMode = mode;
-  localStorage.setItem('acct-mode', mode);
-  renderMode();
-}
-
-// ── Stats cards ───────────────────────────────────────────────────────────────
-
-function fmtEUR(v) {
-  return `€${parseFloat(v || 0).toLocaleString('lt-LT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function fmtEURCompact(v) {
-  const n = parseFloat(v || 0);
-  if (Math.abs(n) >= 10000) return `€${(n / 1000).toFixed(1)}k`;
-  if (Math.abs(n) >= 1000)  return `€${(n / 1000).toFixed(1)}k`;
-  return `€${Math.round(n)}`;
-}
-
-function fmtStatValue(val, fmt) {
-  if (fmt === 'eur') return fmtEURCompact(val);
-  if (fmt === 'pct') return `${parseFloat(val || 0).toFixed(1)}%`;
-  if (fmt === 'int') return String(Math.round(val || 0));
-  return String(val);
-}
-
-function renderChange(pct, abs, fmt, cls) {
-  if (pct == null) {
-    return `<span class="acct-stat-change neutral">— vs ${prevPeriodLabel()}</span>`;
-  }
-  const up      = pct >= 0;
-  const sign    = up ? '+' : '';
-  const colorCls = cls === 'expense'
-    ? (up ? 'down' : 'up')
-    : (up ? 'up' : 'down');
-  const arrow = up ? '↑' : '↓';
-  let absPart = '';
-  if (abs != null && fmt === 'eur') {
-    const absSign = abs >= 0 ? '+' : '−';
-    absPart = ` (${absSign}€${Math.abs(Math.round(abs)).toLocaleString('lt-LT')})`;
-  }
-  return `<span class="acct-stat-change ${colorCls}">${arrow} ${sign}${Math.abs(pct).toFixed(1)}%${absPart} vs ${prevPeriodLabel()}</span>`;
-}
-
-function renderStoreChange(pct) {
-  if (pct == null) return '<span class="acct-stat-change neutral">—</span>';
-  const up = pct >= 0;
-  const sign = up ? '+' : '';
-  const chgCls = up ? 'up' : 'down';
-  return `<span class="acct-stat-change ${chgCls}">${sign}${pct.toFixed(1)}%</span>`;
-}
-
-function sparklineSvg(values, color) {
-  if (!values || values.length < 2) return '';
-  const w = 72, h = 28, pad = 2;
-  const max = Math.max(...values, 0.01);
-  const min = Math.min(...values, 0);
-  const range = max - min || 1;
-  const pts = values.map((v, i) => {
-    const x = pad + (i / (values.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((v - min) / range) * (h - pad * 2);
-    return `${x},${y}`;
-  }).join(' ');
-  return `<svg class="acct-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${color}" stroke-width="1.5" points="${pts}"/></svg>`;
-}
-
-function renderStatCard(card, stats) {
-  if (card.isPvm) {
-    return `<div class="acct-stat-card acct-stat-neutral" data-key="pvm" title="PVM pasirinktu laikotarpiu; į veiklos pelną neįtraukiamas">
-      <span class="acct-stat-label">PVM nuo pardavimų</span>
-      <div class="acct-stat-value">${fmtEURCompact(stats.vat.value)}</div>
-      <div class="acct-pvm-detail">Sumokėta VMI (visa įmonė): ${fmtEUR(stats.vatPaid.value)}</div>
-    </div>`;
-  }
-  const s = stats[card.key] || { value: 0, changePct: null, changeAbs: null };
-  let col = card.cls;
-  if (col === 'profit') col = s.value >= 0 ? 'income' : 'expense';
-  const val = s.value == null ? '—' : fmtStatValue(s.value, card.fmt);
-
-  let sparkHtml = '';
-  if (card.isXl && acctChartData?.length >= 2) {
-    const field = { netIncome: 'incomeEUR', profit: 'profitEUR', cashIn: 'cashInEUR', cashFlow: 'cashFlowEUR' }[card.key];
-    sparkHtml = sparklineSvg(acctChartData.slice(-6).map(m => m[field] || 0), card.cls === 'income' ? '#34c759' : '#007aff');
+  // ── loading ────────────────────────────────────────────────────────────────
+  async function load() {
+    const mine = ++seq;
+    $('ap-content').setAttribute('aria-busy', 'true');
+    try {
+      const data = await api(`/api/accounting/dashboard?${params()}`);
+      const extra = await loadTab(data.period);
+      if (mine !== seq) return;
+      state.data = data;
+      Object.assign(state, extra);
+      for (const id of [...state.selected]) if (!state.expenses.some(e => e.id === id)) state.selected.delete(id);
+      render();
+    } catch (err) {
+      if (mine === seq) $('ap-content').innerHTML = empty(`Nepavyko įkelti: ${esc(err.message)} <button type="button" class="gm-btn" data-action="reload">Bandyti dar kartą</button>`);
+    } finally {
+      if (mine === seq) $('ap-content').removeAttribute('aria-busy');
+    }
   }
 
-  return `<div class="acct-stat-card acct-stat-${col}" data-key="${card.cls === 'profit' ? 'profit' : card.key}">
-    <span class="acct-stat-label">${card.label}</span>
-    <div class="acct-stat-value">${val}</div>
-    ${renderChange(s.changePct, s.changeAbs, card.fmt, card.down ? 'expense' : col)}
-    ${card.key === 'netIncome' && stats.outstanding.value ? `<div class="acct-pvm-detail">Neapmokėta ${fmtEUR(stats.outstanding.value)}</div>` : ''}
-    ${card.key === 'unclassified' ? `<div class="acct-pvm-detail">${s.count} įr. · neįtraukta į skaičiavimus</div>` : ''}
-    ${sparkHtml}
-  </div>`;
-}
+  async function loadTab(period) {
+    if (state.tab === 'summary') return { margins: await api('/api/accounting/margins') };
+    if (state.tab === 'vat') return { vat: await api(`/api/accounting/vat?${params()}`) };
+    if (state.tab === 'reports') return { months: (await api(`/api/accounting/monthly?year=${state.year}${state.store ? `&store_id=${state.store}` : ''}`)).months };
+    if (state.tab !== 'unclassified') return {};
+    const p = new URLSearchParams();
+    if (!state.allTime) { p.set('from', period.from); p.set('to', period.to); }
+    if (state.view) p.set('biz', state.view);
+    const [list, rules, history] = await Promise.all([api(`/api/accounting/expenses?${p}`), api('/api/accounting/rules'), api('/api/accounting/history')]);
+    return { expenses: list.expenses, types: list.types, rules: rules.rules, history: history.history };
+  }
 
-function renderStats(stats) {
-  const xlEl = document.getElementById('acct-stats-xl');
-  const smEl = document.getElementById('acct-stats-sm');
-  if (!xlEl || !smEl) return;
-  const cards = STAT_CARDS[acctMode];
-  xlEl.innerHTML = cards.filter(c => c.isXl).map(c => renderStatCard(c, stats)).join('');
-  smEl.innerHTML = cards.filter(c => !c.isXl).map(c => renderStatCard(c, stats)).join('');
-}
+  // ── tabs ───────────────────────────────────────────────────────────────────
+  function summaryView() {
+    const { stats: s, storeProfit, marginPct, unallocatedEUR } = state.data;
+    const rows = storeProfit.map(r => [
+      r.id === 'total' ? '<strong>Iš viso</strong>' : esc(r.name), r.orders, money(r.revenueEUR), money(r.costsEUR),
+      `<span class="${r.profitEUR < 0 ? 'ap-bad' : ''}">${money(r.profitEUR)}</span>`, `${num(r.marginPct)} %`,
+    ]);
+    return `
+      <p class="gm-note">Įvertinimas, ne buhalterinis pelnas: savikaina skaičiuojama pagal ${num(marginPct)} % bendrąją maržą, atimamos tik Mossbloom priskirtos veiklos sąnaudos.${unallocatedEUR ? ` Pasirinktos parduotuvės skaičiuose nėra ${money(unallocatedEUR)} bendrų išlaidų.` : ''}</p>
+      <div class="ap-stats">
+        ${stat('Pajamos be PVM', money(s.netIncome.value), change(s.netIncome))}
+        ${stat('Prognozuojama savikaina', money(s.cogs.value))}
+        ${stat('Veiklos sąnaudos', money(s.opex.value), change(s.opex))}
+        ${stat('Prognozuojamas veiklos pelnas', money(s.profit.value), change(s.profit), s.profit.value < 0 ? 'ap-bad' : 'ap-good')}
+        ${stat('Pelno marža', `${num(s.profitMargin.value)} %`)}
+        ${stat('Neklasifikuota', money(s.unclassified.value), `${s.unclassified.count} įr., neįskaičiuota`, s.unclassified.count ? 'ap-warn' : '')}
+      </div>
+      ${card('Pagal parduotuves', table(['Parduotuvė', 'Užs.', 'Pajamos be PVM', 'Savikaina ir sąnaudos', 'Pelnas', 'Marža'], rows, 'Duomenų nėra'))}
+      ${card('12 mėnesių', '<div class="ap-chart"><canvas id="ap-chart" role="img" aria-label="Pajamos be PVM ir savikaina su sąnaudomis per 12 mėnesių"></canvas></div>')}
+      ${marginsView()}`;
+  }
 
-function renderRatesNote(rate) {
-  const el = document.getElementById('acct-rates-note');
-  if (el) el.textContent = `1 EUR = ${parseFloat(rate || 7.46).toFixed(2)} DKK`;
-}
+  function marginsView() {
+    const m = state.margins;
+    return `<details class="kn-card"><summary>Savikainos prielaidos (bendroji marža)</summary>
+      <div class="gm-toolbar"><label class="gm-card-sub" for="ap-margin">Numatytoji, %</label>
+        <input id="ap-margin" class="gm-control" type="number" min="0" max="100" value="${m.global}">
+        <button type="button" class="gm-btn" data-action="margin-global">Išsaugoti</button></div>
+      <div class="gm-toolbar"><select id="ap-product" class="gm-control ap-wide" aria-label="Produktas">${m.products.map(p => option(p.key, p.margin_pct != null ? `${p.name} — ${p.margin_pct} %` : p.name, '')).join('')}</select>
+        <input id="ap-product-margin" class="gm-control" type="number" min="0" max="100" placeholder="Marža %" aria-label="Produkto marža">
+        <button type="button" class="gm-btn" data-action="margin-product">Nustatyti produktui</button></div>
+      <p class="gm-card-sub">Vieno užsakymo maržą keiskite skiltyje „Pajamos“.</p></details>`;
+  }
 
-// ── Chart ─────────────────────────────────────────────────────────────────────
+  function cashView() {
+    const { stats: s, storeProfit } = state.data;
+    const rows = storeProfit.map(r => [
+      r.id === 'total' ? '<strong>Iš viso</strong>' : esc(r.name), money(r.cashInEUR), money(r.cashOutEUR),
+      `<span class="${r.cashFlowEUR < 0 ? 'ap-bad' : ''}">${money(r.cashFlowEUR)}</span>`,
+    ]);
+    return `
+      <p class="gm-note">Faktiškai gauti ir sumokėti pinigai (su PVM). Medžiagų pirkimas nėra to mėnesio parduotų prekių savikaina. „Laimėti“ sandoriai be patvirtinto mokėjimo čia neskaičiuojami.</p>
+      <div class="ap-stats">
+        ${stat('Gautos įplaukos', money(s.cashIn.value), change(s.cashIn))}
+        ${stat('Sumokėta', money(s.cashOut.value), change(s.cashOut))}
+        ${stat('Pinigų srautas', money(s.cashFlow.value), change(s.cashFlow), s.cashFlow.value < 0 ? 'ap-bad' : 'ap-good')}
+        ${stat('Iš sumokėtų – medžiagos', money(s.materialsPaid.value))}
+        ${stat('Laukiama apmokėjimo', money(s.outstanding.value))}
+      </div>
+      ${card('Pagal parduotuves', table(['Parduotuvė', 'Įplaukos', 'Mokėjimai', 'Srautas'], rows, 'Duomenų nėra'))}
+      ${card('12 mėnesių', '<div class="ap-chart"><canvas id="ap-chart" role="img" aria-label="Įplaukos ir mokėjimai per 12 mėnesių"></canvas></div>')}`;
+  }
 
-function setChartMode(mode) {
-  acctChartMode = mode;
-  document.getElementById('chart-mode-eur')?.classList.toggle('active', mode === 'eur');
-  document.getElementById('chart-mode-stores')?.classList.toggle('active', mode === 'stores');
-  if (acctChartData) renderChart(acctChartData);
-}
+  const del = e => (e.deletable ? `<button type="button" class="gm-move" data-del="${e.id}" aria-label="Ištrinti įrašą"><i data-lucide="trash-2"></i></button>` : '');
 
-function renderChart(months) {
-  if (!months?.length || !window.Chart) return;
+  function incomeView() {
+    const list = state.data.entries.filter(e => e.type === 'income');
+    const rows = list.map(e => [
+      fmtDate(e.entry_date),
+      `<span class="ap-text">${esc(e.description)}</span><span class="gm-card-order">${SOURCE[e.source] || esc(e.source)}${e.duplicate ? ' · dublikatas, neskaičiuojama' : ''}</span>`,
+      esc(storeName(e.storeKey)),
+      e.paid ? '<span class="gm-chip good">Gauta</span>' : '<span class="gm-chip warn">Laukiama</span>',
+      `${money(e.amountEUR)}${e.unconverted ? ' <span class="gm-chip bad">nėra kurso</span>' : ''}`,
+      `<span class="ap-actions">${e.marginPct != null ? `<button type="button" class="gm-btn" data-order="${esc(e.source === 'sandoriai' ? `deal-${e.reference_id}` : /^\d+$/.test(String(e.id)) ? `manual-${e.id}` : e.id)}" data-margin="${Math.round(e.marginPct * 10) / 10}">Marža ${num(e.marginPct)} %</button>` : ''}${del(e)}</span>`,
+    ]);
+    return `
+      <div class="ap-stats">
+        ${stat('Pardavimai su PVM', money(state.data.stats.income.value), change(state.data.stats.income))}
+        ${stat('Pajamos be PVM', money(state.data.stats.netIncome.value))}
+        ${stat('Užsakymai', state.data.stats.orderCount.value, `vidutinis ${money(state.data.stats.avgOrder.value)}`)}
+        ${stat('Laukiama apmokėjimo', money(state.data.stats.outstanding.value))}
+      </div>
+      ${card('Pardavimai pagal parduotuves, 12 mėnesių', '<div class="ap-chart"><canvas id="ap-chart" role="img" aria-label="Pardavimai pagal parduotuves per 12 mėnesių"></canvas></div>')}
+      ${card('Pajamų įrašai', table(['Data', 'Aprašymas', 'Parduotuvė', 'Būsena', 'Suma', 'Veiksmai'], rows, 'Šiuo laikotarpiu pajamų nėra'), `${list.length} įr.`)}`;
+  }
 
-  const labels = months.map(m => {
-    const [yr, mo] = m.month.split('-');
-    return `${CHART_MONTHS[Number(mo) - 1]} '${yr.slice(2)}`;
-  });
+  function expensesView() {
+    const all = state.data.entries.filter(e => e.type === 'expense');
+    const list = state.mbOnly ? all.filter(e => e.mbEUR > 0) : all;
+    const sum = (l, k) => l.reduce((n, e) => n + (e.duplicate || e.unconverted ? 0 : e[k]), 0);
+    const byCategory = Object.entries(state.data.expensesByCategory.cash.byCategory).sort((a, b) => b[1] - a[1]);
+    const max = byCategory[0]?.[1] || 1;
+    const rows = list.map(e => [
+      fmtDate(e.entry_date),
+      `<span class="ap-text">${esc(e.description)}</span><span class="gm-card-order">${esc(e.category || 'Kita')} · ${SOURCE[e.source] || esc(e.source)}${e.duplicate ? ' · dublikatas, neskaičiuojama' : ''}</span>`,
+      `${esc(BIZ[e.biz] || e.biz)}${e.biz === 'shared' ? ` (${e.sharePct ?? 0} %)` : ''}<span class="gm-card-order">${KIND[e.costKind] || ''}</span>`,
+      money(e.amountEUR), money(e.mbEUR),
+      `<span class="ap-actions">${typeof e.id === 'number' ? `<button type="button" class="gm-move" data-files="${e.id}" aria-label="Priedai"><i data-lucide="paperclip"></i></button>` : ''}${del(e)}</span>`,
+    ]);
+    return `
+      <div class="ap-stats">
+        ${stat('Mossbloom išlaidos', money(sum(all, 'mbEUR')))}
+        ${stat('Visos įmonės išlaidos', money(sum(all, 'amountEUR')), 'MB Sydzei, visos veiklos')}
+        ${stat('Neklasifikuota', money(state.data.stats.unclassified.value), `${state.data.stats.unclassified.count} įr.`, state.data.stats.unclassified.count ? 'ap-warn' : '')}
+      </div>
+      ${card('Mossbloom išlaidos pagal kategorijas', byCategory.length ? byCategory.map(([name, v]) => `<div class="ap-bar"><span>${esc(name)}</span><i style="width:${Math.max(1, v / max * 100).toFixed(1)}%"></i><strong>${money(v)}</strong></div>`).join('') : empty('Išlaidų nėra'))}
+      ${card('Išlaidų įrašai', `<label class="kn-check"><input type="checkbox" id="ap-mb-only"${state.mbOnly ? ' checked' : ''}> Tik Mossbloom</label>${table(['Data', 'Išlaida', 'Priskyrimas', 'Suma', 'Mossbloom dalis', 'Veiksmai'], rows, 'Šiuo laikotarpiu išlaidų nėra')}`, `${list.length} įr. · priskyrimą keiskite skiltyje „Neklasifikuotos išlaidos“`)}`;
+  }
 
-  const ctx = document.getElementById('acct-chart')?.getContext('2d');
-  if (!ctx) return;
-  if (acctChart) acctChart.destroy();
+  function unclassifiedView() {
+    const d = state.draft;
+    const rows = state.expenses.map(e => [
+      `<input type="checkbox" class="ap-check" data-exp="${e.id}"${state.selected.has(e.id) ? ' checked' : ''} aria-label="Pažymėti">`,
+      fmtDate(e.entry_date),
+      `<span class="ap-text">${esc(e.sheetType || e.category || '')}${e.sheetNote ? ` — ${esc(e.sheetNote)}` : ''}</span><span class="gm-card-order">${KIND[e.costKind] || ''}${e.duplicate ? ' · dublikatas' : ''}</span>`,
+      `${esc(BIZ[e.biz] || e.biz)}${e.biz === 'shared' ? ` (${e.sharePct ?? 0} %)` : ''}<span class="gm-card-order">${BY[e.classifiedBy] || ''}</span>`,
+      money(e.amountEUR),
+    ]);
+    const assignable = Object.fromEntries(Object.entries(BIZ).filter(([v]) => v !== 'unclassified'));
+    const ruleText = r => [r.category || 'bet kokia kategorija', r.text && `„${r.text}“`, r.date_from && `nuo ${r.date_from}`, r.date_to && `iki ${r.date_to}`].filter(Boolean).join(' · ');
+    const p = state.preview;
+    return `
+      ${card('Priskyrimas', `
+        <div class="gm-toolbar">
+          <select id="ap-view" class="gm-control" aria-label="Rodyti">${options(BIZ, state.view, 'Visos išlaidos')}</select>
+          <label class="kn-check"><input type="checkbox" id="ap-all-time"${state.allTime ? ' checked' : ''}> Visas laikotarpis</label>
+          <label class="kn-check"><input type="checkbox" id="ap-check-all"${rows.length && state.expenses.every(e => state.selected.has(e.id)) ? ' checked' : ''}> Pažymėti visas</label>
+        </div>
+        <div class="gm-toolbar ap-assign">
+          <strong id="ap-selected">Pažymėta: ${state.selected.size}</strong>
+          <select id="ap-biz" class="gm-control" aria-label="Priskirti">${options(assignable, '', 'Priskirti…')}</select>
+          <input id="ap-share" class="gm-control" type="number" min="0" max="100" value="50" aria-label="Mossbloom dalis procentais, bendroms išlaidoms" title="Mossbloom dalis % (tik bendroms išlaidoms)">
+          <select id="ap-kind" class="gm-control" aria-label="Sąnaudų rūšis">${options(KIND, '', 'Rūšis: automatiškai')}</select>
+          <button type="button" class="gm-btn primary" data-action="assign">Priskirti pažymėtas</button>
+          <button type="button" class="gm-btn" data-action="reset">Grąžinti į automatinį</button>
+        </div>
+        ${table(['', 'Data', 'Išlaida', 'Priskyrimas', 'Suma'], rows, 'Šiame sąraše išlaidų nėra')}`, `${state.expenses.length} įr. · ${money(state.expenses.reduce((n, e) => n + e.amountEUR, 0))}`)}
+      ${card('Taisyklės', `
+        <form id="ap-rule" class="gm-grid">
+          <label class="gm-field"><span>Kategorija lentelėje</span><select name="category">${option('', 'Bet kokia', d.category)}${state.types.map(t => option(t, t, d.category)).join('')}</select></label>
+          <label class="gm-field"><span>Aprašyme yra (pvz. tiekėjas)</span><input name="text" value="${esc(d.text || '')}"></label>
+          <label class="gm-field"><span>Nuo</span><input name="date_from" type="date" value="${esc(d.date_from || '')}"></label>
+          <label class="gm-field"><span>Iki</span><input name="date_to" type="date" value="${esc(d.date_to || '')}"></label>
+          <label class="gm-field"><span>Priskirti</span><select name="biz">${options(assignable, d.biz, 'Pasirinkite…')}</select></label>
+          <label class="gm-field"><span>Mossbloom dalis % (bendroms)</span><input name="share_pct" type="number" min="0" max="100" value="${esc(d.share_pct ?? 50)}"></label>
+          <button type="submit" class="gm-btn">Peržiūrėti, ką pakeis</button>
+        </form>
+        <div id="ap-preview" aria-live="polite">${p ? `
+          <p class="gm-note">Pakeis ${p.changes.length} įr.${p.manual ? ` Dar ${p.manual} atitinka, bet priskirti ranka ir nesikeis.` : ''} Taisyklė galios ir naujiems įrašams.</p>
+          ${p.changes.slice(0, 20).map(c => `<div class="kn-row"><span>${fmtDate(c.date)} · ${esc(c.text)}<br><small>${esc(BIZ[c.from] || c.from)} → ${esc(BIZ[c.to] || c.to)}</small></span><strong>${money(c.currency === 'EUR' ? c.amount : null)}</strong></div>`).join('')}
+          ${p.changes.length > 20 ? `<p class="gm-card-sub">ir dar ${p.changes.length - 20}</p>` : ''}
+          <button type="button" class="gm-btn primary" data-action="save-rule">Išsaugoti taisyklę</button>` : ''}</div>
+        ${state.rules.length ? state.rules.map(r => `<div class="kn-row"><span>${esc(ruleText(r))} → ${esc(BIZ[r.biz] || r.biz)}${r.biz === 'shared' ? ` ${r.share_pct} %` : ''}</span><button type="button" class="gm-move" data-del-rule="${r.id}" aria-label="Ištrinti taisyklę"><i data-lucide="trash-2"></i></button></div>`).join('') : '<p class="gm-empty">Taisyklių dar nėra</p>'}`, 'Rankinis priskyrimas visada viršesnis')}
+      ${card('Istorija', state.history.length ? state.history.map(h => `<div class="kn-row"><span>${esc((h.created_at || '').slice(0, 16))} · ${esc(h.summary)}${h.count ? ` (${h.count} įr.)` : ''}${h.biz ? ` → ${esc(BIZ[h.biz] || h.biz)}` : ''}<br><small>${esc(h.example)}</small></span>${h.undone_at ? '<span class="gm-chip">Atšaukta</span>' : `<button type="button" class="gm-btn" data-undo="${h.id}">Atšaukti</button>`}</div>`).join('') : '<p class="gm-empty">Pakeitimų dar nebuvo</p>', 'Paskutiniai 30 veiksmų')}`;
+  }
 
-  const tickColor = '#8C999D';
+  function vatView() {
+    const v = state.vat;
+    const t = v.totals;
+    const storeRows = Object.entries(v.stores).map(([id, s]) => [
+      esc(storeName(id)), money(s.shop.vatEUR), `${money(s.estimated.vatEUR)}<span class="gm-card-order">${s.estimated.count} įr.</span>`,
+      `${money(s.zero.grossEUR)}<span class="gm-card-order">${s.zero.count} įr.</span>`, money(s.shop.vatEUR + s.estimated.vatEUR),
+    ]);
+    const orders = list => table(['Data', 'Pardavimas', 'Parduotuvė', 'Suma su PVM', 'PVM'], list.map(o => [fmtDate(o.date), esc(o.text), esc(storeName(o.store)), money(o.grossEUR), money(o.vatEUR)]), 'Tokių pardavimų nėra');
+    const paid = (list, none) => table(['Data', 'Mokėjimas', 'Suma'], list.map(p => [fmtDate(p.date), esc(p.text), money(p.amountEUR)]), none);
+    return `
+      <p class="gm-note">Tai pardavimų PVM apžvalga, ne deklaracija: pirkimų (atskaitomas) PVM niekur neregistruojamas. Mokesčių nustatymai parduotuvėse ir čia nekeičiami – tarifus ir terminus patvirtinkite su buhalteriu.</p>
+      <div class="ap-stats">
+        ${stat('PVM, nurodytas parduotuvės', money(t.shop.vatEUR), `${t.shop.count} pardavimų`)}
+        ${stat('PVM, apskaičiuotas spėjant 21 %', money(t.estimated.vatEUR), `${t.estimated.count} pardavimų be PVM duomenų`, t.estimated.count ? 'ap-warn' : '')}
+        ${stat('Pardavimai su 0 % PVM', money(t.zero.grossEUR), `${t.zero.count} pardavimų, tikras nulis`)}
+        ${stat('Sumokėta PVM (visa įmonė)', money(v.vatPayments.reduce((n, p) => n + p.amountEUR, 0)))}
+      </div>
+      ${card('Pardavimų PVM pagal parduotuves', table(['Parduotuvė', 'Nurodytas PVM', 'Spėjamas PVM', '0 % pardavimai', 'PVM iš viso'], storeRows, 'Pardavimų nėra'))}
+      <details class="kn-card"><summary>Pardavimai be PVM duomenų (${v.estimated.length})</summary>${orders(v.estimated)}</details>
+      <details class="kn-card"><summary>0 % PVM pardavimai (${v.zero.length})</summary>${orders(v.zero)}</details>
+      ${card('PVM mokėjimai', paid(v.vatPayments, 'Šiuo laikotarpiu PVM mokėjimų nėra'))}
+      ${card('Pelno mokesčio mokėjimai', paid(v.profitTaxPayments, 'Šiuo laikotarpiu tokių mokėjimų nėra'))}`;
+  }
 
-  if (acctChartMode === 'stores') {
-    acctChart = new Chart(ctx, {
+  function reportsView() {
+    const now = new Date().getFullYear();
+    const rows = state.months.map(m => [
+      `${MONTHS[Number(m.month.slice(5)) - 1]} ${m.month.slice(0, 4)}${m.running ? ' <span class="gm-chip">vyksta</span>' : ''}`,
+      money(m.netEUR), money(m.cogsEUR + m.opexEUR), money(m.profitEUR), money(m.cashFlowEUR), money(m.vatEUR),
+      m.unclassifiedCount ? `<span class="gm-chip warn">${m.unclassifiedCount} įr.</span>` : '—',
+      `<a class="gm-btn" href="/api/accounting/export.csv?month=${m.month}${state.store ? `&store_id=${state.store}` : ''}" aria-label="Atsisiųsti ${m.month} CSV">CSV</a>`,
+    ]).reverse();
+    return `
+      <div class="gm-toolbar"><label class="gm-card-sub" for="ap-year">Metai</label><select id="ap-year" class="gm-control">${[now, now - 1, now - 2].map(y => option(y, y, state.year)).join('')}</select></div>
+      ${card('Mėnesiai', table(['Mėnuo', 'Pajamos be PVM', 'Savikaina ir sąnaudos', 'Prog. pelnas', 'Pinigų srautas', 'Pardavimų PVM', 'Neklasifikuota', 'Failas'], rows, 'Šiais metais duomenų nėra'), 'Skaičiai perskaičiuojami, kai pasikeičia priskyrimas ar lentelė')}`;
+  }
+
+  // ── charts ─────────────────────────────────────────────────────────────────
+  function drawChart() {
+    chart?.destroy();
+    chart = null;
+    const canvas = $('ap-chart');
+    if (!canvas || !window.Chart) return;
+    const months = state.data.chart.months;
+    const bars = (label, data, color, stack) => ({ label, data, backgroundColor: color, borderRadius: 4, stack });
+    const datasets = state.tab === 'income'
+      ? STORES.map(s => bars(s.name, months.map(m => m.stores?.[s.id] || 0), s.color, 'sales')).filter(d => d.data.some(Boolean))
+      : state.tab === 'cash'
+        ? [bars('Įplaukos', months.map(m => m.cashInEUR), '#B5E784'), bars('Mokėjimai', months.map(m => m.cashOutEUR), '#8C999D')]
+        : [bars('Pajamos be PVM', months.map(m => m.incomeEUR), '#B5E784'), bars('Savikaina ir sąnaudos', months.map(m => m.expensesEUR), '#8C999D')];
+    const ticks = { color: '#8C999D', font: { size: 11 } };
+    const stacked = state.tab === 'income';
+    chart = new Chart(canvas, {
       type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          ...window.STORE_LIST.map(s => ({ label: s.name, data: months.map(m => m.stores?.[s.id] || 0), backgroundColor: s.color, borderRadius: 4, stack: 'income' })),
-          { label: 'B2B', data: months.map(m => m.stores?.b2b || 0), backgroundColor: '#7c3aed', borderRadius: 4, stack: 'income' },
-        ],
+      data: { labels: months.map(m => `${MONTHS[Number(m.month.slice(5)) - 1]} '${m.month.slice(2, 4)}`), datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#8C999D', boxWidth: 10 } }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${money(c.parsed.y)}` } } },
+        scales: { x: { stacked, grid: { display: false }, ticks }, y: { stacked, beginAtZero: true, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { ...ticks, callback: v => money(v).replace(/,00/, '') } } },
       },
-      options: chartOptions(tickColor, true),
     });
-    return;
   }
 
-  const cash     = acctMode === 'cash';
-  const income   = months.map(m => (cash ? m.cashInEUR : m.incomeEUR) || 0);
-  const expenses = months.map(m => (cash ? m.cashOutEUR : m.expensesEUR) || 0);
+  function render() {
+    document.querySelectorAll('#view-accounting [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
+    $('ap-period-wrap').hidden = state.tab === 'reports' || (state.tab === 'unclassified' && state.allTime);
+    $('ap-range').hidden = state.period !== 'custom' || $('ap-period-wrap').hidden;
+    if (!state.data) return;
+    $('ap-period-label').textContent = `${state.data.period.from} – ${state.data.period.to} · 1 EUR = ${state.data.rate.toFixed(2)} DKK`;
+    $('ap-content').innerHTML = { summary: summaryView, cash: cashView, income: incomeView, expenses: expensesView, unclassified: unclassifiedView, vat: vatView, reports: reportsView }[state.tab]();
+    drawChart();
+    icons();
+  }
 
-  acctChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [
-        { label: cash ? 'Įplaukos' : 'Pajamos be PVM',  data: income,   backgroundColor: 'rgba(34,197,94,0.8)',  borderRadius: 4 },
-        { label: cash ? 'Mokėjimai' : 'Savikaina + sąnaudos', data: expenses, backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 },
-      ],
-    },
-    options: chartOptions(tickColor, false),
-  });
-}
+  // ── actions ────────────────────────────────────────────────────────────────
+  async function send(url, method, body, done) {
+    try {
+      const out = await api(url, { method, body: body && JSON.stringify(body) });
+      if (done) toast(typeof done === 'function' ? done(out) : done);
+      await load();
+      return out;
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
 
-function chartOptions(tickColor, stacked) {
-  return {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: {
-        position: 'top',
-        labels: { color: '#9ca3af', font: { size: 11 }, padding: 20, boxWidth: 10 },
-      },
-      tooltip: {
-        backgroundColor: '#1A2224',
-        borderColor: 'rgba(255,255,255,.13)',
-        borderWidth: 1,
-        titleColor: '#e5e7eb',
-        bodyColor: '#9ca3af',
-        callbacks: {
-          label: ctx => ` ${ctx.dataset.label}: €${(ctx.parsed.y || 0).toLocaleString('lt-LT', { minimumFractionDigits: 2 })}`,
-        },
-      },
-    },
-    scales: {
-      x: {
-        stacked: !!stacked,
-        grid: { display: false },
-        ticks: { color: tickColor, font: { size: 11 } },
-      },
-      y: {
-        stacked: !!stacked,
-        beginAtZero: true,
-        grid: { display: false },
-        border: { display: false },
-        ticks: {
-          color: tickColor,
-          font: { size: 11 },
-          callback: v => `€${v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}`,
-        },
-      },
-    },
+  const saveMargin = (scope, key, value) => send('/api/accounting/margins', 'PUT', { scope, key, margin_pct: value }, 'Marža išsaugota');
+
+  function assign(reset) {
+    if (!state.selected.size) return toast('Pirmiausia pažymėkite išlaidas', 'error');
+    const body = { ids: [...state.selected] };
+    if (!reset) {
+      Object.assign(body, { biz: $('ap-biz').value, cost_kind: $('ap-kind').value, share_pct: $('ap-share').value });
+      if (!body.biz) return toast('Pasirinkite priskyrimą', 'error');
+    }
+    state.selected.clear();
+    send('/api/accounting/classify', 'POST', body, r => `Atnaujinta: ${r.updated}. Atšaukti galima istorijoje.`);
+  }
+
+  async function syncShops(button) {
+    button.disabled = true;
+    try {
+      const { results } = await api('/api/orders/sync', { method: 'POST' });
+      const failed = results.filter(r => r.status === 'error');
+      toast(failed.length ? `Nepavyko: ${failed.map(r => r.name).join(', ')}` : 'Parduotuvės atnaujintos', failed.length ? 'error' : 'success');
+      await load();
+    } catch (err) { toast(err.message, 'error'); }
+    button.disabled = false;
+  }
+
+  async function syncSheet(force) {
+    try {
+      const { results } = await api('/api/accounting/sync-sheets', { method: 'POST', body: JSON.stringify({ force }) });
+      if (!results.ok) return toast(results.reason === 'not_configured' ? 'Google Sheets neprijungta' : 'Sinchronizacija praleista', 'error');
+      toast(`Lentelė nuskaityta: B2B +${results.b2b.added}, išlaidos +${results.expenses.added}`);
+      await load();
+    } catch (err) {
+      // the safety stop: many rows disappeared from the sheet at once
+      if (!force && /"force"/.test(err.message) && confirm(`${err.message}\n\nAr tikrai pašalinti šias eilutes iš skaičiavimų?`)) return syncSheet(true);
+      toast(err.message, 'error');
+    }
+  }
+
+  function bind() {
+    const root = $('view-accounting');
+    root.addEventListener('click', e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      const d = t.dataset;
+      if (d.tab) { state.tab = d.tab; state.preview = null; load(); }
+      else if (d.action === 'reload') load();
+      else if (d.action === 'sync-shops') syncShops(t);
+      else if (d.action === 'sync-sheet') syncSheet(false);
+      else if (d.action === 'csv') {
+        const p = new URLSearchParams({ from: state.data.period.from, to: state.data.period.to });
+        if (state.store) p.set('store_id', state.store);
+        location.href = `/api/accounting/export.csv?${p}`;
+      } else if (d.action === 'add') openExpenseModal();
+      else if (d.action === 'range') { state.from = $('ap-from').value; state.to = $('ap-to').value; if (state.from && state.to) load(); }
+      else if (d.action === 'margin-global') saveMargin('global', null, $('ap-margin').value);
+      else if (d.action === 'margin-product') saveMargin('product', $('ap-product').value, $('ap-product-margin').value);
+      else if (d.order) {
+        const v = prompt('Šio užsakymo bendroji marža, % (tuščia – grįžti prie numatytosios):', d.margin);
+        if (v !== null) saveMargin('order', d.order, v.trim().replace(',', '.'));
+      } else if (d.files) openFileModal(null, null, null, Number(d.files));
+      else if (d.del) { if (confirm('Ištrinti šį ranka įvestą įrašą? Atkurti nebus galima.')) send(`/api/accounting/${d.del}`, 'DELETE', null, 'Įrašas ištrintas'); }
+      else if (d.action === 'assign') assign(false);
+      else if (d.action === 'reset') assign(true);
+      else if (d.action === 'save-rule') {
+        const body = state.draft;
+        state.preview = null;
+        state.draft = {};
+        send('/api/accounting/rules', 'POST', body, 'Taisyklė išsaugota');
+      } else if (d.delRule) { if (confirm('Ištrinti šią taisyklę?')) send(`/api/accounting/rules/${d.delRule}`, 'DELETE', null, 'Taisyklė ištrinta. Atšaukti galima istorijoje.'); }
+      else if (d.undo) send(`/api/accounting/history/${d.undo}/undo`, 'POST', null, r => (r.skipped ? `Atšaukta ${r.restored}; ${r.skipped} įr. palikti, nes vėliau buvo pakeisti` : 'Atšaukta'));
+    });
+    root.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (e.target.id !== 'ap-rule') return;
+      state.draft = Object.fromEntries(new FormData(e.target));
+      try {
+        state.preview = await api('/api/accounting/rules/preview', { method: 'POST', body: JSON.stringify(state.draft) });
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    root.addEventListener('input', e => {
+      // a changed rule has to be previewed again before it can be saved
+      const form = e.target.closest('#ap-rule');
+      if (!form) return;
+      state.draft = Object.fromEntries(new FormData(form));
+      state.preview = null;
+      $('ap-preview').innerHTML = '';
+    });
+    root.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'ap-period') { state.period = t.value; if (state.period === 'custom') render(); else load(); }
+      else if (t.id === 'ap-store') { state.store = t.value; load(); }
+      else if (t.id === 'ap-year') { state.year = t.value; load(); }
+      else if (t.id === 'ap-view') { state.view = t.value; state.selected.clear(); load(); }
+      else if (t.id === 'ap-all-time') { state.allTime = t.checked; state.selected.clear(); load(); }
+      else if (t.id === 'ap-mb-only') { state.mbOnly = t.checked; render(); }
+      else if (t.id === 'ap-check-all' || t.dataset.exp) {
+        if (t.dataset.exp) t.checked ? state.selected.add(Number(t.dataset.exp)) : state.selected.delete(Number(t.dataset.exp));
+        else for (const x of state.expenses) t.checked ? state.selected.add(x.id) : state.selected.delete(x.id);
+        root.querySelectorAll('[data-exp]').forEach(c => { c.checked = state.selected.has(Number(c.dataset.exp)); });
+        $('ap-selected').textContent = `Pažymėta: ${state.selected.size}`;
+      }
+    });
+  }
+
+  // ── manual entry (the dialog lives in index.html) ──────────────────────────
+  const today = () => new Date().toLocaleDateString('sv-SE');
+  window.openExpenseModal = () => {
+    const form = $('expense-form');
+    form.reset();
+    form.elements.entry_date.value = today();
+    $('expense-modal').hidden = false;
   };
-}
-
-// ── Expenses breakdown chart ──────────────────────────────────────────────────
-
-function renderExpensesChart(expData) {
-  const panel = document.getElementById('acct-expenses-panel');
-  if (!expData || !window.Chart) { if (panel) panel.hidden = true; return; }
-
-  const ctx = document.getElementById('acct-expenses-chart')?.getContext('2d');
-  if (!ctx) return;
-  if (acctExpensesChart) acctExpensesChart.destroy();
-
-  const CAT_ORDER = ['Žaliavos', 'Darbo užmokestis', 'Reklama', 'Mokesčiai', 'Paslaugos', 'Siuntimas', 'Nuoma', 'Transportas', 'Komisiniai', 'Kitos išlaidos', 'Kita'];
-  const byCategory = expData.byCategory || {};
-  const total = expData.total || 1;
-
-  const labels = CAT_ORDER.filter(c => (byCategory[c] || 0) > 0);
-  if (!labels.length) { if (panel) panel.hidden = true; return; }
-  if (panel) panel.hidden = false;
-
-  const data = labels.map(c => byCategory[c] || 0);
-
-  acctExpensesChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        data,
-        backgroundColor: 'rgba(239,68,68,0.55)',
-        borderRadius: 4,
-        barThickness: 22,
-      }],
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: '#1A2224',
-          borderColor: 'rgba(255,255,255,.13)',
-          borderWidth: 1,
-          titleColor: '#e5e7eb',
-          bodyColor: '#9ca3af',
-          callbacks: {
-            label: ctx => {
-              const v = ctx.parsed.x || 0;
-              const pct = ((v / total) * 100).toFixed(1);
-              return ` €${v.toLocaleString('lt-LT', { minimumFractionDigits: 2 })} · ${pct}%`;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          grid: { display: false },
-          border: { display: false },
-          ticks: { color: '#6b7280', font: { size: 11 }, callback: v => `€${v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v}` },
-        },
-        y: {
-          grid: { display: false },
-          ticks: { color: '#9ca3af', font: { size: 12 } },
-        },
-      },
-    },
-  });
-}
-
-// ── Store profit breakdown ────────────────────────────────────────────────────
-
-function renderStoreProfitBreakdown(rows) {
-  const tbody = document.getElementById('acct-store-profit-tbody');
-  if (!tbody || !rows?.length) return;
-  const cash = acctMode === 'cash';
-  const heads = cash ? ['Įplaukos', 'Mokėjimai', 'Srautas', '—'] : ['Pajamos be PVM', 'Savikaina + sąnaudos', 'Prog. pelnas', 'Marža'];
-  tbody.closest('table').querySelectorAll('thead th.num').forEach((th, i) => { if (i) th.textContent = heads[i - 1]; });
-
-  tbody.innerHTML = rows.map(row => {
-    const isTotal  = row.id === 'total';
-    const revenue = cash ? row.cashInEUR : row.revenueEUR;
-    const costs = cash ? row.cashOutEUR : row.costsEUR;
-    const result = cash ? row.cashFlowEUR : row.profitEUR;
-    const profitCls = result >= 0 ? 'acct-val-income' : 'acct-val-loss';
-    const marginCls = row.marginPct >= 30 ? 'acct-val-income' : row.marginPct >= 15 ? 'acct-val-neutral' : 'acct-val-loss';
-    return `<tr class="${isTotal ? 'acct-row-total' : ''}">
-      <td>${esc(row.name)}</td>
-      <td class="num">${row.orders}</td>
-      <td class="num acct-val-income">${fmtEUR(revenue)}</td>
-      <td class="num acct-muted">${fmtEUR(costs)}</td>
-      <td class="num ${profitCls}">${fmtEUR(result)}</td>
-      <td class="num ${marginCls}">${cash ? '' : row.marginPct.toFixed(1) + '%'}</td>
-    </tr>`;
-  }).join('');
-}
-
-// ── Forecast panel ────────────────────────────────────────────────────────────
-
-function renderForecastPanel(forecast, pvm) {
-  const el = document.getElementById('acct-forecast-panel');
-  if (!el || !forecast) return;
-
-  const { revenueNow, daysPassed, daysInMonth, daysPct, projected, yearlyPace, targetMonthly, gapToTarget, avgOrder, action } = forecast;
-  const gapFmt = gapToTarget >= 0
-    ? `<span class="ch-up">+${fmtEUR(gapToTarget)}</span>`
-    : `<span class="ch-down">−${fmtEUR(Math.abs(gapToTarget))}</span>`;
-  const actionCls = gapToTarget >= 0 ? 'on-track' : gapToTarget >= -1000 ? 'slightly-behind' : 'far-behind';
-
-  let reikaLine = '';
-  if (gapToTarget < 0 && avgOrder > 0) {
-    const needed = Math.ceil(Math.abs(gapToTarget) / avgOrder);
-    reikaLine = `<div class="forecast-item forecast-needs"><span>Reikia</span><span class="forecast-val">~${needed} ${needed === 1 ? 'vidutinio užs.' : 'vidutinių užs.'}</span></div>`;
-  }
-
-  const pvmLine = pvm?.dueLabel
-    ? `<div class="forecast-item"><span>${esc(pvm.dueLabel)}</span><span class="forecast-val">${fmtEUR(pvm.moketi)}</span></div>`
-    : '';
-
-  el.innerHTML = `
-    <div class="forecast-item"><span>Pajamos šį mėnesį</span><span class="forecast-val">${fmtEUR(revenueNow)}</span></div>
-    <div class="forecast-item"><span>Dienos</span><span class="forecast-val">${daysPassed}/${daysInMonth} (${daysPct}%)</span></div>
-    <div class="forecast-item"><span>Prognozė</span><span class="forecast-val">${fmtEUR(projected)}</span></div>
-    <div class="forecast-item"><span>Metinis tempas</span><span class="forecast-val">${fmtEUR(yearlyPace)}/m.</span></div>
-    <div class="forecast-item"><span>Mėnesio tikslas</span><span class="forecast-val">${fmtEUR(targetMonthly)}/mėn</span></div>
-    <div class="forecast-item"><span>Šiais metais</span><span class="forecast-val">${fmtEUR(forecast.yearRevenue)} (${Math.round(forecast.yearRevenue / forecast.annualTarget * 100)}%)</span></div>
-    <div class="forecast-item"><span>Skirtumas</span><span class="forecast-val">${gapFmt}</span></div>
-    ${reikaLine}
-    ${pvmLine}
-    <div class="forecast-action ${actionCls}">${esc(action)}</div>`;
-}
-
-// ── Transactions ────────────────────────────────────────────────────────────
-
-function storeBadge(entry) {
-  const key = entry.storeKey || entry.store_id;
-  if (entry.source === 'b2b_import' || entry.source === 'b2b' || key === 'b2b') {
-    return '<span class="acct-store-pill">B2B</span>';
-  }
-  const s = ACCT_STORE[key];
-  if (!s) return '<span class="acct-muted">—</span>';
-  return `<span class="acct-store-pill">${s.name}</span>`;
-}
-
-function sortEntries(entries) {
-  const { col, dir } = acctSort;
-  return [...entries].sort((a, b) => {
-    let va = a[col], vb = b[col];
-    if (col === 'store') {
-      va = a.storeKey || a.store_id || '';
-      vb = b.storeKey || b.store_id || '';
-    }
-    if (col === 'entry_date') return dir * String(va).localeCompare(String(vb));
-    if (typeof va === 'number') return dir * (va - vb);
-    return dir * String(va || '').localeCompare(String(vb || ''));
-  });
-}
-
-function renderEntries(entries) {
-  const tbody = document.getElementById('acct-tbody');
-  const empty = document.getElementById('acct-empty');
-  const sorted = sortEntries(entries);
-
-  if (!sorted.length) {
-    tbody.innerHTML = '';
-    empty.hidden = false;
-    return;
-  }
-  empty.hidden = true;
-
-  tbody.innerHTML = sorted.map(e => {
-    const isIncome = e.type === 'income';
-    const amtCls   = isIncome ? 'acct-amt-in' : 'acct-amt-out';
-    const amtPfx   = isIncome ? '+' : '−';
-    const srcBadge = SOURCE_BADGE[e.source] || '';
-
-    return `<tr>
-      <td class="acct-tx-date">${fmtDate(e.entry_date)}</td>
-      <td>
-        <div class="acct-tx-desc">${esc(e.description)}${srcBadge}</div>
-        <div class="acct-tx-cat">${esc(e.category || 'Kita')}</div>
-      </td>
-      <td>${storeBadge(e)}</td>
-      <td class="num ${amtCls}">${amtPfx}${fmtEUR(e.amountEUR)}</td>
-      <td class="acct-tx-actions">
-        ${isIncome && e.marginPct != null ? `<button type="button" class="acct-icon-btn" onclick="editOrderMargin('${esc(e.source === 'sandoriai' ? 'deal-' + e.reference_id : String(e.id).match(/^\d+$/) ? 'manual-' + e.id : e.id)}', ${Math.round(e.marginPct * 10) / 10})" title="Marža ${Math.round(e.marginPct)}%">%</button>` : ''}
-        ${typeof e.id === 'number' ? `<button type="button" class="acct-icon-btn" onclick="openFileModal(null,null,null,${e.id})" title="Failai">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-        </button>` : ''}
-        ${e.deletable ? `<button type="button" class="acct-icon-btn acct-icon-del" onclick="deleteAcctEntry(${e.id})" title="Ištrinti">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-        </button>` : ''}
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-function updateSortIndicators() {
-  document.querySelectorAll('#acct-tx-table th.sortable').forEach(th => {
-    const col = th.dataset.sort;
-    th.classList.remove('sort-asc', 'sort-desc');
-    if (col === acctSort.col) th.classList.add(acctSort.dir > 0 ? 'sort-asc' : 'sort-desc');
-  });
-}
-
-// ── Sync (refresh from WooCommerce) ───────────────────────────────────────────
-
-async function syncAccounting() {
-  const btn  = document.getElementById('acct-sync-btn');
-  const icon = document.getElementById('acct-sync-icon');
-  btn.disabled = true;
-  if (icon) icon.style.animation = 'acct-spin 0.9s linear infinite';
-
-  try {
-    const { results } = await api('/api/orders/sync', { method: 'POST' });
-    const failed = results.filter(r => r.status === 'error');
-    if (failed.length) toast('Nepavyko: ' + failed.map(r => r.name).join(', '), 'error');
-    await loadAccounting(true);
-  } catch (err) {
-    toast('Klaida: ' + err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    if (icon) icon.style.animation = '';
-  }
-}
-
-async function syncSheetsAccounting(force = false) {
-  const btn  = document.getElementById('acct-sheets-sync-btn');
-  const icon = document.getElementById('acct-sheets-sync-icon');
-  btn.disabled = true;
-  if (icon) icon.style.animation = 'acct-spin 0.9s linear infinite';
-
-  try {
-    const { results } = await api('/api/accounting/sync-sheets', { method: 'POST', body: JSON.stringify({ force: force === true }) });
-    if (!results.ok) {
-      toast(results.reason === 'not_configured'
-        ? 'Google Sheets neprijungta (trūksta ENV)'
-        : 'Sinchronizacija praleista', 'error');
-      return;
-    }
-    toast(`Sheets: B2B +${results.b2b.added} (atnaujinta ${results.b2b.updated}), išlaidos +${results.expenses.added} (atnaujinta ${results.expenses.updated})`);
-    await loadAccounting(true);
-  } catch (err) {
-    // the safety stop: many rows disappeared from the sheet at once
-    if (/"force"/.test(err.message) && confirm(err.message + '\n\nAr tikrai pašalinti šias eilutes iš skaičiavimų?')) {
-      return syncSheetsAccounting(true);
-    }
-    toast('Klaida: ' + err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    if (icon) icon.style.animation = '';
-  }
-}
-
-// ── CSV export ────────────────────────────────────────────────────────────────
-
-function exportCSV() {
-  const p = new URLSearchParams();
-  if (acctPeriodData.from && acctPeriodData.to) {
-    p.set('from', acctPeriodData.from);
-    p.set('to', acctPeriodData.to);
-  }
-  const storeId = document.getElementById('acct-store-filter')?.value;
-  if (storeId) p.set('store_id', storeId);
-  window.location.href = `/api/accounting/export.csv?${p}`;
-}
-
-// ── Expense modal ─────────────────────────────────────────────────────────────
-
-function openExpenseModal() {
-  const form = document.getElementById('expense-form');
-  form.reset();
-  form.elements['entry_date'].value = new Date().toISOString().slice(0, 10);
-  if (form.elements['category']) form.elements['category'].value = 'Kita';
-  document.getElementById('expense-modal').hidden = false;
-}
-
-function closeExpenseModal() {
-  document.getElementById('expense-modal').hidden = true;
-}
-
-async function saveExpense() {
-  const form = document.getElementById('expense-form');
-  if (!form.reportValidity()) return;
-  const data = Object.fromEntries(new FormData(form).entries());
-  try {
-    await api('/api/accounting', { method: 'POST', body: JSON.stringify(data) });
-    toast('Įrašas išsaugotas');
-    closeExpenseModal();
-    await loadAccounting();
-  } catch (err) {
-    toast('Klaida: ' + err.message, 'error');
-  }
-}
-
-async function deleteAcctEntry(id) {
-  if (!confirm('Ištrinti šį įrašą?')) return;
-  try {
-    await api(`/api/accounting/${id}`, { method: 'DELETE' });
-    toast('Įrašas ištrintas');
-    await loadAccounting();
-  } catch (err) {
-    toast('Klaida: ' + err.message, 'error');
-  }
-}
-
-// ── Pipeline prognozė panel ───────────────────────────────────────────────────
-
-function renderPipelinePanel(deals, total) {
-  const el = document.getElementById('acct-pipeline-panel');
-  if (!el) return;
-
-  if (!deals?.length) {
-    el.innerHTML = `<div class="pipeline-empty-state">
-      <i data-lucide="trending-up" style="width:40px;height:40px;color:#aeaeb2;stroke-width:1.5"></i>
-      <h4>No active opportunities</h4>
-      <button class="btn-secondary" style="font-size:12px;padding:5px 12px;margin-top:4px" onclick="openDealModal()">+ Add Deal</button>
-    </div>`;
-    if (window.lucide) lucide.createIcons();
-    return;
-  }
-
-  const STAGE_CLS = { lead: 'pipeline-stage-lead', quoted: 'pipeline-stage-quoted', negotiating: 'pipeline-stage-neg' };
-  const rows = deals.map(d => {
-    const amt = d.currency === 'EUR' ? `€${parseFloat(d.amount || 0).toFixed(0)}` : `${parseFloat(d.amount || 0).toFixed(0)} ${d.currency}`;
-    return `<div class="pipeline-deal-row">
-      <div class="pipeline-deal-name">${esc(d.customer_name)}</div>
-      <div class="pipeline-deal-desc">${esc(d.description || '')}</div>
-      <div class="pipeline-deal-meta">
-        <span class="pipeline-stage-badge ${STAGE_CLS[d.status] || 'pipeline-stage-lead'}">${esc(d.status)}</span>
-        <span class="pipeline-deal-val">${amt}</span>
-      </div>
-    </div>`;
-  }).join('');
-
-  const totalFmt = total ? `€${Math.round(total).toLocaleString('lt-LT')}` : '—';
-  el.innerHTML = `${rows}<div class="pipeline-total-row"><span>Pipeline iš viso</span><span>${totalFmt}</span></div>`;
-}
-
-// ── Paskutiniai užsakymai panel ───────────────────────────────────────────────
-
-function renderRecentOrdersPanel(orders) {
-  const el = document.getElementById('acct-recent-orders');
-  if (!el) return;
-
-  if (!orders?.length) {
-    el.innerHTML = '<div class="acct-empty-mini">Nėra užsakymų</div>';
-    return;
-  }
-
-  const STORE_LABEL = { ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, s.label])), b2b: 'B2B' };
-  const STORE_COLOR = { ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, s.color])), b2b: '#7c3aed' };
-
-  el.innerHTML = orders.map(o => {
-    const label = STORE_LABEL[o.store_id] || (o.is_b2b ? 'B2B' : '?');
-    const color = STORE_COLOR[o.store_id] || '#7c3aed';
-    const eur = o.amountEUR != null ? o.amountEUR : parseFloat(o.total || 0);
-    const amt = `€${eur.toFixed(2)}`;
-    const email = esc(o.customer_email || o.customer_name || '—');
-    return `<div class="recent-order-row" onclick="switchView('orders')" title="Peržiūrėti užsakymus">
-      <span class="acct-store-pill" style="background:${color}1a;color:${color};flex-shrink:0">${label}</span>
-      <span class="recent-order-num">#${o.order_id}</span>
-      <span class="recent-order-email">${email}</span>
-      <span class="recent-order-amt">${amt}</span>
-    </div>`;
-  }).join('');
-}
-
-// ── Šaltiniai panel ───────────────────────────────────────────────────────────
-
-function renderShaltiniaiPanel(sources) {
-  const el = document.getElementById('acct-saltiniai-panel');
-  const sub = document.getElementById('acct-saltiniai-sub');
-  if (!el || !sources) return;
-
-  const { rows, totalTagged, totalOrders } = sources;
-  if (sub) sub.textContent = `${totalTagged} / ${totalOrders} pažymėta`;
-
-  if (!rows?.length) {
-    el.innerHTML = '<div class="acct-empty-mini">Nė vieno užsakymo nepažymėta</div>';
-    return;
-  }
-
-  el.innerHTML = rows.map(r => `
-    <div class="saltiniai-row">
-      <span class="saltiniai-source">${esc(r.source)}</span>
-      <span class="saltiniai-count">${r.count} užs.</span>
-    </div>
-  `).join('');
-}
-
-// ── Transactions toggle ───────────────────────────────────────────────────────
-
-function toggleTransactions() {
-  const panel = document.getElementById('acct-tx-panel');
-  const btn   = document.getElementById('acct-toggle-tx-btn');
-  if (!panel) return;
-  const nowHidden = panel.hidden;
-  panel.hidden = !nowHidden;
-  if (btn) btn.textContent = nowHidden ? 'Slėpti sandorius ↑' : 'Rodyti sandorius ↓';
-}
-
-// ── Init ──────────────────────────────────────────────────────────────────────
-
-function setPeriod(period) {
-  acctPeriod = period;
-  document.querySelectorAll('.acct-period-btn[data-period]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.period === period);
-  });
-  const customEl = document.getElementById('acct-custom-range');
-  customEl.hidden = period !== 'custom';
-  if (period === 'custom') return;
-  loadAccounting();
-}
-
-function initAccounting() {
-  document.querySelectorAll('.acct-period-btn[data-period]').forEach(btn => {
-    btn.addEventListener('click', () => setPeriod(btn.dataset.period));
-  });
-
-  document.querySelectorAll('[data-acct-mode]').forEach(b => b.addEventListener('click', () => setAcctMode(b.dataset.acctMode)));
-  initExpenses();
-
-  document.getElementById('chart-mode-eur')?.addEventListener('click', () => setChartMode('eur'));
-  document.getElementById('chart-mode-stores')?.addEventListener('click', () => setChartMode('stores'));
-
-  document.getElementById('acct-apply-range')?.addEventListener('click', () => {
-    acctCustomFrom = document.getElementById('acct-from').value;
-    acctCustomTo   = document.getElementById('acct-to').value;
-    if (acctCustomFrom && acctCustomTo) loadAccounting();
-  });
-
-  ['acct-type-filter', 'acct-category-filter', 'acct-store-filter'].forEach(id => {
-    document.getElementById(id)?.addEventListener('change', () => loadAccounting());
-  });
-
-  document.querySelectorAll('#acct-tx-table th.sortable').forEach(th => {
-    th.addEventListener('click', () => {
-      const col = th.dataset.sort;
-      if (acctSort.col === col) acctSort.dir *= -1;
-      else { acctSort.col = col; acctSort.dir = col === 'entry_date' ? -1 : 1; }
-      updateSortIndicators();
-      renderEntries(acctEntries);
-    });
-  });
-
-  const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth(), 1);
-  document.getElementById('acct-from').value = first.toLocaleDateString('sv-SE');
-  document.getElementById('acct-to').value   = now.toLocaleDateString('sv-SE');
-  acctCustomFrom = first.toLocaleDateString('sv-SE');
-  acctCustomTo   = now.toLocaleDateString('sv-SE');
-}
-
-// ── Šiandien / Founder Brain widget ──────────────────────────────────────────
-
-async function loadTodayPanel() {
-  const el = document.getElementById('acct-today-panel');
-  const titleEl = document.getElementById('acct-today-title');
-  if (!el) return;
-
-  const todayLabel = new Date().toLocaleDateString('lt-LT', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (titleEl) titleEl.textContent = todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1);
-
-  try {
-    const d = await api('/api/accounting/today');
-
-    const heroHtml = `<div class="today-hero">
-      <div class="today-stat">
-        <div class="today-stat-val">${d.todayOrders}</div>
-        <div class="today-stat-lbl">Užsakymų</div>
-      </div>
-      <div class="today-stat">
-        <div class="today-stat-val">${d.todayRevenue > 0 ? '€' + Math.round(d.todayRevenue).toLocaleString('lt-LT') : '—'}</div>
-        <div class="today-stat-lbl">Pajamos</div>
-      </div>
-    </div>
-    ${d.todayOrders === 0 ? '<div class="today-empty">Šiandien dar nėra užsakymų</div>' : ''}`;
-
-    const alertsHtml = d.alerts.length
-      ? `<div class="today-alerts">${d.alerts.map(a => `
-        <div class="today-alert" style="background:${a.bg};color:${a.color}">
-          <i data-lucide="${a.icon}" class="today-alert-icon" style="color:${a.color};stroke-width:1.8"></i>
-          <span>${esc(a.text)}</span>
-        </div>`).join('')}</div>`
-      : '';
-
-    el.innerHTML = heroHtml + alertsHtml;
-    if (window.lucide) lucide.createIcons();
-  } catch {
-    el.innerHTML = '<div class="acct-empty-mini">Nepavyko užkrauti</div>';
-  }
-}
+  window.closeExpenseModal = () => { $('expense-modal').hidden = true; };
+  window.saveExpense = async () => {
+    const form = $('expense-form');
+    if (!form.reportValidity()) return;
+    state.mbOnly = false; // a new entry may not be attributed yet, and must not seem to vanish
+    if (await send('/api/accounting', 'POST', Object.fromEntries(new FormData(form)), 'Įrašas išsaugotas')) window.closeExpenseModal();
+  };
+
+  window.initAccounting = () => {
+    $('ap-period').innerHTML = PERIODS.map(([v, l]) => option(v, l, state.period)).join('');
+    $('ap-store').innerHTML = option('', 'Visos parduotuvės', '') + STORES.map(s => option(s.id, s.name, '')).join('');
+    $('ap-tabs').innerHTML = TABS.map(([v, l]) => `<button type="button" role="tab" data-tab="${v}">${l}</button>`).join('');
+    $('ap-to').value = today();
+    $('ap-from').value = `${today().slice(0, 7)}-01`;
+    bind();
+  };
+  window.loadAccounting = () => {
+    const count = $('header-count');
+    if (count) count.textContent = '';
+    return load();
+  };
+})();
