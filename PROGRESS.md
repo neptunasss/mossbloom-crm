@@ -1,5 +1,22 @@
 # Progress
 
+## Operational upgrade, phase 2: Parduotuvės and monitoring (2026-12-28) — not deployed
+
+### Completed
+- Parduotuvės page: seven markets (mossbloom.se added, not connected). Website, WooCommerce API, order sync, email and mail sync each have their own state; GA4, Search Console, Google Ads and Merchant Center show as not connected. Missing environment variable names are listed, never values.
+- Website checks every 5 minutes; a Telegram alert after 3 failures in a row. A domain that is not configured and has never answered raises no alert.
+- Shop lists in the page come from public/js/stores.js, so a new shop is added there.
+
+### Database changes
+- 016_site_checks: site_checks. A backup is taken first.
+
+### Test results
+- `npm test`: 74 pass, 0 fail. Checked in the browser at 1440 and 375 px. From the local preview, lt, dk, de, nl, fr and lv websites answered; mossbloom.se did not.
+
+### Still to do
+- Recovery is not announced, only failure (once a day while it lasts).
+- Mail signatures and Kainodara texts for Swedish are unchecked or absent.
+
 ## Operational upgrade, phase 2: Užsakymai, Užduotys, Klientai (2026-12-28) — deployed 2026-12-28
 
 ### Completed

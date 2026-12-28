@@ -2,9 +2,9 @@
 
 // The events nothing else announces: overdue production, sustained failures and
 // the daily and weekly summaries.
-const axios = require('axios');
 const db = require('../database');
 const notifications = require('./notifications');
+const monitor = require('./monitor');
 const STORES = require('../../public/js/stores');
 const fx = require('./fx');
 const ledger = require('./ledger');
@@ -29,8 +29,6 @@ function overdue(today) {
   }
 }
 
-const siteFailures = new Map();
-
 /** A problem is reported once it lasts, and once per day while it does. */
 async function failures(today, { checkSites = true } = {}) {
   const report = (key, title, detail, storeId) => notifications.enqueue('failure', `failure:${key}:${today}`,
@@ -44,16 +42,11 @@ async function failures(today, { checkSites = true } = {}) {
     const box = db.prepare("SELECT last_error FROM inbox_mailboxes WHERE store_id = ? AND last_error IS NOT NULL AND (last_sync_at IS NULL OR last_sync_at < datetime('now', '-30 minutes'))").get(store.id);
     if (box) report(`mail:${store.id}`, `${store.name}: nesinchronizuojamas paštas`, box.last_error, store.id);
 
-    const url = process.env[`${store.env}_URL`];
-    if (!checkSites || !url) continue;
-    try {
-      await axios.get(url, { timeout: 20000, validateStatus: s => s < 500 });
-      siteFailures.delete(store.id);
-    } catch (err) {
-      const count = (siteFailures.get(store.id) || 0) + 1;
-      siteFailures.set(store.id, count);
-      if (count >= 3) report(`site:${store.id}`, `${store.name}: svetainė nepasiekiama`, err.message, store.id);
-    }
+  }
+
+  if (checkSites) {
+    await monitor.checkSites();
+    for (const site of monitor.downSites()) report(`site:${site.store.id}`, `${site.store.name}: svetainė nepasiekiama`, site.error, site.store.id);
   }
 }
 

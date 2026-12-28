@@ -104,7 +104,7 @@ function switchView(view) {
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.remove('active'));
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
-  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys',
+  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys', stores: 'Parduotuvės',
     mail: 'Laiškai', notifications: 'Pranešimai',
     'or-dashboard': 'Outreach', 'or-campaigns': 'Kampanijos', 'or-leads': 'Potencialūs klientai', 'or-inbox': 'Outreach atsakymai', 'or-mailboxes': 'Pašto dėžutės', 'or-warmup': 'Warmup', 'or-suppressions': 'Blokavimai' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
@@ -120,7 +120,7 @@ function switchView(view) {
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','mail','notifications'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','stores','mail','notifications'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
@@ -134,6 +134,7 @@ function switchView(view) {
   if (view === 'invoices')   initInvoices();
   if (view === 'clients')    initClients();
   if (view === 'todos')      initTodos();
+  if (view === 'stores')     initStores();
   if (view === 'mail')       initMail();
   if (view === 'notifications') initNotifications();
   if (typeof orOnView === 'function') orOnView(view); // starts/stops outreach auto-refresh
@@ -491,6 +492,16 @@ function setupListeners() {
   // Client panel close
   // Edit order panel close
   document.getElementById('edit-order-overlay').addEventListener('click', closeEditOrder);
+
+  // Store lists come from stores.js, so a new shop is added in one place
+  for (const select of document.querySelectorAll('select[data-stores]')) {
+    const options = window.STORE_LIST.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    const own = select.querySelector('option[value="b2b"]');
+    if (own) own.insertAdjacentHTML('beforebegin', options);
+    else select.insertAdjacentHTML('beforeend', options);
+  }
+  document.querySelector('#order-store-tabs [data-store="b2b"]').insertAdjacentHTML('beforebegin', window.STORE_LIST
+    .map(s => `<button class="tab-btn" data-store="${s.id}"><span class="tab-dot" style="background:${s.color}"></span>${esc(s.name)}</button>`).join(''));
 
   // Store tabs
   document.querySelectorAll('[data-store]').forEach(btn => {

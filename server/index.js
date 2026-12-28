@@ -40,6 +40,7 @@ const ordersModule = require('./routes/orders');
 app.use('/api/auth',       require('./routes/auth'));
 app.use('/api/orders',     ordersModule.router);
 app.use('/api/customers',  require('./routes/customers'));
+app.use('/api/stores',     require('./routes/stores'));
 app.use('/api/deals',      require('./routes/deals'));
 app.use('/api/files',      require('./routes/files'));
 app.use('/api/accounting', require('./routes/accounting'));
@@ -171,6 +172,9 @@ app.listen(PORT, () => {
   jobs.schedule('database-backup', async () => require('./database').dailyBackup(), 6 * 60 * 60 * 1000, 120000, { retries: 0 });
 
   jobs.schedule('exchange-rates', () => require('./services/fx').syncHistory(), 24 * 60 * 60 * 1000, 15000, { retries: 1 });
+
+  // with Telegram on, the notification job checks the websites itself
+  if (!telegram.configured) jobs.schedule('website-check', () => require('./services/monitor').checkSites(), 5 * 60 * 1000, 30000, { retries: 0 });
 
   if (telegram.configured) {
     const watch = require('./services/notify-watch');

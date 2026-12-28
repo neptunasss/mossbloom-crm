@@ -34,7 +34,7 @@ test('store table adds up to the dashboard', async () => {
   const total = d.storeProfit.find(r => r.id === 'total');
   assert.ok(Math.abs(total.profitEUR - d.stats.profit.value) < 1e-6);
   assert.ok(Math.abs(d.stores.find(r => r.id === 'total').incomeEUR - d.stats.income.value) < 1e-6);
-  assert.equal(d.stores.length, 8); // six stores, B2B, total
+  assert.equal(d.stores.length, 9); // seven stores, B2B, total
 });
 
 test('previous periods are calendar periods', () => {

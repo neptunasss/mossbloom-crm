@@ -256,6 +256,14 @@ const MIGRATIONS = [
     );
     CREATE TABLE client_not_duplicates (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
   `)],
+
+  // website availability, one row per shop
+  ['016_site_checks', db => db.exec(`
+    CREATE TABLE site_checks (
+      store_id TEXT PRIMARY KEY, checked_at TEXT, status INTEGER, ms INTEGER,
+      fails INTEGER NOT NULL DEFAULT 0, last_ok TEXT, error TEXT
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

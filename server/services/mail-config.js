@@ -39,6 +39,7 @@ const SIGNATURES = {
   mossbloom_nl: 'Met vriendelijke groet,\nMossbloom\ninfo@mossbloom.nl · mossbloom.nl',
   mossbloom_fr: 'Cordialement,\nL’équipe Mossbloom\ninfo@mossbloom.fr · mossbloom.fr',
   mossbloom_lv: 'Ar cieņu,\nMossbloom\ninfo@mossbloom.lv · mossbloom.lv',
+  mossbloom_se: 'Med vänlig hälsning\nMossbloom\ninfo@mossbloom.se · mossbloom.se',
 };
 
 module.exports = { mailbox, all, SIGNATURES };

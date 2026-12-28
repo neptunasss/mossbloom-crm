@@ -58,6 +58,10 @@
         <i data-lucide="package" class="nav-icon"></i>
         <span class="nav-label">Produktai</span>
       </a>
+      <a href="#" class="nav-item" data-view="stores">
+        <i data-lucide="store" class="nav-icon"></i>
+        <span class="nav-label">Parduotuvės</span>
+      </a>
       <a href="#" class="nav-item" data-view="todos">
         <i data-lucide="check-square" class="nav-icon"></i>
         <span class="nav-label">Užduotys</span>
@@ -196,26 +200,8 @@
       <div class="content-body">
 
         <div class="filters-bar">
-          <div class="store-tabs">
+          <div class="store-tabs" id="order-store-tabs">
             <button class="tab-btn active" data-store="all">Visos parduotuvės</button>
-            <button class="tab-btn" data-store="bloom_lt">
-              <span class="tab-dot" style="background:#2ea043"></span>bloom.lt
-            </button>
-            <button class="tab-btn" data-store="mossbloom_dk">
-              <span class="tab-dot" style="background:#1f6feb"></span>mossbloom.dk
-            </button>
-            <button class="tab-btn" data-store="mossbloom_de">
-              <span class="tab-dot" style="background:#da3633"></span>mossbloom.de
-            </button>
-            <button class="tab-btn" data-store="mossbloom_nl">
-              <span class="tab-dot" style="background:#d97706"></span>mossbloom.nl
-            </button>
-            <button class="tab-btn" data-store="mossbloom_fr">
-              <span class="tab-dot" style="background:#db2777"></span>mossbloom.fr
-            </button>
-            <button class="tab-btn" data-store="mossbloom_lv">
-              <span class="tab-dot" style="background:#0891b2"></span>mossbloom.lv
-            </button>
             <button class="tab-btn" data-store="b2b">
               <span class="tab-dot" style="background:#7c3aed"></span>B2B
             </button>
@@ -344,14 +330,8 @@
 
         <div class="gm-toolbar">
           <input type="search" id="gm-search" class="gm-control gm-search" placeholder="Ieškoti: numeris, klientas, produktas" aria-label="Ieškoti gamyboje">
-          <select id="gm-store" class="gm-control" aria-label="Parduotuvė">
+          <select data-stores id="gm-store" class="gm-control" aria-label="Parduotuvė">
             <option value="">Visos parduotuvės</option>
-            <option value="bloom_lt">bloom.lt</option>
-            <option value="mossbloom_dk">mossbloom.dk</option>
-            <option value="mossbloom_de">mossbloom.de</option>
-            <option value="mossbloom_nl">mossbloom.nl</option>
-            <option value="mossbloom_fr">mossbloom.fr</option>
-            <option value="mossbloom_lv">mossbloom.lv</option>
             <option value="b2b">B2B ir individualūs</option>
           </select>
           <select id="gm-assignee" class="gm-control" aria-label="Atsakingas"><option value="">Visi atsakingi</option></select>
@@ -381,15 +361,8 @@
 
         <div class="gm-toolbar">
           <input type="search" id="cat-search" class="gm-control gm-search" placeholder="Ieškoti produkto" aria-label="Ieškoti produkto">
-          <select id="cat-store" class="gm-control" aria-label="Parduotuvė">
+          <select data-stores id="cat-store" class="gm-control" aria-label="Parduotuvė">
             <option value="">Visos parduotuvės</option>
-            <option value="bloom_lt">bloom.lt</option>
-            <option value="mossbloom_dk">mossbloom.dk</option>
-            <option value="mossbloom_de">mossbloom.de</option>
-            <option value="mossbloom_nl">mossbloom.nl</option>
-            <option value="mossbloom_fr">mossbloom.fr</option>
-            <option value="mossbloom_lv">mossbloom.lv</option>
-            <option value="mossbloom_se" disabled>mossbloom.se (netrukus)</option>
           </select>
           <select id="cat-model" class="gm-control" aria-label="Tipas">
             <option value="standard">Standartiniai paveikslai</option>
@@ -620,6 +593,13 @@
 
     <div class="view or-view" id="view-or-suppressions" hidden>
       <div class="content-body" id="or-suppressions-root"></div>
+    </div>
+
+    <div class="view" id="view-stores" hidden>
+      <div class="gm">
+        <div class="gm-toolbar"><button type="button" class="gm-btn" id="st-check">Patikrinti svetaines dabar</button></div>
+        <div id="st-content"><p class="gm-empty gm-empty-page">Kraunama…</p></div>
+      </div>
     </div>
 
 <!-- ── Todos View ── -->
@@ -878,14 +858,8 @@
       <form id="expense-form" onsubmit="return false">
         <div class="form-group">
           <label>Parduotuvė (išlaidoms)</label>
-          <select name="store_id">
+          <select data-stores name="store_id">
             <option value="">Bendros išlaidos</option>
-            <option value="bloom_lt">bloom.lt</option>
-            <option value="mossbloom_dk">mossbloom.dk</option>
-            <option value="mossbloom_de">mossbloom.de</option>
-            <option value="mossbloom_nl">mossbloom.nl</option>
-            <option value="mossbloom_fr">mossbloom.fr</option>
-            <option value="mossbloom_lv">mossbloom.lv</option>
           </select>
         </div>
         <div class="form-row">
@@ -1226,6 +1200,7 @@
 <script src="/js/products.js"></script>
 <script src="/js/invoices.js"></script>
 <script src="/js/clients.js"></script>
+<script src="/js/shops.js"></script>
 <script src="/js/todos.js"></script>
 <script src="/js/mail.js"></script>
 <script src="/js/outreach.js"></script>
