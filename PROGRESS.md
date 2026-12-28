@@ -1,5 +1,18 @@
 # Progress
 
+## Operational upgrade, phase 2: dashboard actions (2026-12-28) — not deployed
+
+### Completed
+- Apžvalga opens with a row of counts for what needs doing: replies, new business inquiries, outstanding quotations, reminders and tasks, orders waiting for production, deadlines, payments, unclassified expenses, integration failures. Empty groups are named in one line.
+- Each count lists its records; a record opens directly and the group opens its filtered page. The period filter does not apply; the channel filter does.
+- Replaces the "Šiandienos darbai" card, which covered part of the same ground. The rest of the dashboard is unchanged.
+
+### Database changes
+- None.
+
+### Test results
+- `npm test`: 76 pass, 0 fail. Every group and record link clicked through on invented data at 1440 px; layout checked at 375 px. Unclassified expenses and integration failures were empty there, so their links were not clicked.
+
 ## Operational upgrade, phase 2: Parduotuvės and monitoring (2026-12-28) — deployed 2026-12-28
 
 ### Completed

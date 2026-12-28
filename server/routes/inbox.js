@@ -344,4 +344,8 @@ router.post('/send', (req, res, next) => upload.array('files')(req, res, err => 
   res.json(await inbox.send(store_id, { to: to.join(', '), cc: cc.join(', '), subject, text, attachments, replyTo: Number(reply_to) || null }));
 }));
 
+// the dashboard lists the same conversations as the "Laukia atsakymo" section
+router.awaiting = store => summaries(store).filter(awaitingUs)
+  .map(t => ({ ...describe(t), from: db.prepare("SELECT lower(from_email) AS e FROM inbox_messages WHERE thread_id = ? AND direction = 'in' LIMIT 1").get(t.thread_id)?.e }));
+
 module.exports = router;

@@ -21,8 +21,18 @@ function goTo(link) {
   closePalette();
   closeMenus();
   if (link.store !== undefined) return setStoreFilter(link.store);
+  // filters are set before the page loads; a single record opens afterwards
+  if (link.mailView) mail.view = link.mailView;
+  if (link.dealFilter) window.showDeals(link.dealFilter);
+  if (link.todoStatus) window.showTodos(link.todoStatus);
+  if (link.productionFlag !== undefined || (link.view === 'production' && !link.card)) window.showProduction(link.productionFlag || '');
+  if (link.accountingTab) window.showAccounting(link.accountingTab);
+  if (link.payment) $mb('payment-filter').value = link.payment;
   if (link.view) switchView(link.view);
   else if (!link.anchor) return;
+  if (link.deal) window.openDealModal(link.deal);
+  if (link.todo) window.openTodoRecord(link.todo);
+  if (link.card) window.openProductionCard(link.card);
   if (link.thread) loadMailboxes().then(() => openThread(link.thread));
   if (link.search !== undefined) {
     state.filters.search = link.search;

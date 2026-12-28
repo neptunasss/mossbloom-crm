@@ -792,3 +792,14 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .st-dot { width: 8px; height: 8px; border-radius: 50%; }
 .st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--mb-line); font-size: 13px; }
 .st-row small { grid-column: 1 / -1; font-size: 11.5px; color: var(--mb-text-3); overflow-wrap: anywhere; }
+
+/* ── dashboard: what needs doing ────────────────────────────────────────── */
+.mb-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 5px)), 1fr)); gap: 10px; margin-bottom: var(--mb-gap); }
+.mb-action { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; min-width: 0; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); color: var(--mb-text); font: inherit; text-align: left; cursor: pointer; }
+.mb-action strong { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mb-action span { font-size: 12.5px; color: var(--mb-text-2); }
+.mb-action.bad strong { color: #ff9d97; }
+.mb-action.warn strong { color: #ffcf6e; }
+.mb-action:hover { border-color: var(--mb-lime); }
+.mb-action:focus-visible { outline: 2px solid var(--mb-lime); outline-offset: 2px; }
+.mb-actions-clear { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--mb-text-3); }

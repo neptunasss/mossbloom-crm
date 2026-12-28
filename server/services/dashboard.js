@@ -339,6 +339,8 @@ async function build(db, query) {
   const monthSales = all.some(r => sale(r) && r.entry_date >= `${now.slice(0, 7)}-01` && r.entry_date <= now);
 
   return {
+    // required here: the route modules it reads load after this service
+    actions: require('./actions').actions({ today: now, store, ledgerRows: all }),
     now, rate, period: { from, to, preset: query.period || 'this_month' }, previous: prev, dataFrom, store, lastSale, monthSales,
     marginPct: margins.globalMargin(db),
     kpi: { current: cur, previous: old },

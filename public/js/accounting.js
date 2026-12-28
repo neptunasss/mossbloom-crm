@@ -436,6 +436,7 @@
     $('ap-from').value = `${today().slice(0, 7)}-01`;
     bind();
   };
+  window.showAccounting = tab => { state.tab = tab; state.allTime = true; };
   window.loadAccounting = () => {
     const count = $('header-count');
     if (count) count.textContent = '';

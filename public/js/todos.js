@@ -372,3 +372,15 @@ function setTodoPriFilter(priority, btn) {
   btn.classList.add('active');
   loadTodos();
 }
+
+// opened from the dashboard
+function showTodos(status) {
+  todoFilter.status = status;
+  document.querySelectorAll('[data-todo-status]').forEach(b => b.classList.toggle('active', b.dataset.todoStatus === status));
+}
+
+async function openTodoRecord(id) {
+  showTodos('all');
+  await loadTodos();
+  openTodoEdit(id);
+}

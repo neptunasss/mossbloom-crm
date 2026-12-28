@@ -15,8 +15,7 @@ const TABS = [['overview', 'Apžvalga', 'layout-dashboard'], ['markets', 'Rinkos
 const WIDGETS = {
   revenue: ['overview', 'Pajamos ir pelnas', 'mb-s8', 'area-chart'],
   target: ['overview', 'Metų tikslas', 'mb-s4', 'target'],
-  ops: ['overview', 'Šiandienos darbai', 'mb-s7', 'list-checks'],
-  insights: ['overview', 'Įžvalgos', 'mb-s5', 'sparkles'],
+  insights: ['overview', 'Įžvalgos', '', 'sparkles'],
   markets: ['overview', 'Rinkos', '', 'store'],
   map: ['markets', 'Europos pardavimų žemėlapis', '', 'map'],
   contribution: ['markets', 'Indėlis pagal kanalą ir šalį', 'mb-s5', 'chart-pie'],
@@ -547,6 +546,32 @@ function qualityBanner() {
     <button type="button" class="mb-btn ghost" data-action="classify">Priskirti išlaidas</button></section>`;
 }
 
+// ── What needs doing ─────────────────────────────────────────────────────────
+const linkAttr = l => `data-link='${esc(JSON.stringify(l))}'`;
+
+function actionBoard() {
+  const open = home.actions.filter(a => a.count);
+  const clear = home.actions.filter(a => !a.count).map(a => a.label.toLowerCase());
+  return `<section class="mb-actions" aria-label="Reikia veiksmų">
+    ${open.map(a => `<button type="button" class="mb-action ${a.tone}" data-action-group="${a.id}"><strong>${a.count}</strong><span>${esc(a.label)}</span></button>`).join('')}
+    ${clear.length ? `<p class="mb-actions-clear">${open.length ? 'Tvarkoje' : 'Šiuo metu nieko neatidėliotino'}: ${esc(clear.join(', '))}.</p>` : ''}
+  </section>`;
+}
+
+function openActions(id) {
+  const a = home.actions.find(x => x.id === id);
+  const el = showDrawer(`${drawerHead(a.label, `${a.count} įr.`)}
+    ${a.items.map(i => `<button type="button" class="mb-row" ${linkAttr(i.link)}><span class="grow"><span>${esc(i.title)}</span><small>${esc(i.sub || '')}</small></span></button>`).join('')}
+    <button type="button" class="mb-row more" ${linkAttr(a.all)}>${a.count > a.items.length ? `Visi ${a.count} →` : 'Atidaryti puslapį →'}</button>`);
+  el.onchange = null;
+  el.onclick = e => {
+    const to = e.target.closest('[data-link]');
+    if (!to) return;
+    el.hidden = true;
+    goTo(JSON.parse(to.dataset.link));
+  };
+}
+
 // ── Widgets ──────────────────────────────────────────────────────────────────
 const chartBox = (id, cls = '') => `<div id="${id}" class="mb-chart ${cls}"></div>`;
 const foot = text => `<div class="mb-foot">${text}</div>`;
@@ -578,31 +603,6 @@ const body = {
       </dl>
       ${chartBox('c-target-line', 'mini')}
       ${foot(`${t.seasonalWhy ? `Sezoninės prognozės nėra: ${esc(t.seasonalWhy)}. ` : ''}Prognozės nėra garantija.`)}` };
-  },
-  ops() {
-    const o = home.operations;
-    const prod = r => [`${r.order_number} ${r.product_name}`, `${storeName(r.store_id)} · terminas ${r.due_date || '—'}`];
-    const all = [
-      ['alert-triangle', 'Vėluojanti gamyba', o.production.overdue, prod, { view: 'production' }, 'bad'],
-      ['mail', 'Klientai laukia atsakymo', o.emails, r => [r.subject || '(be temos)', `${r.from_name || r.from_email} · ${storeName(r.store_id)} · ${r.date.slice(0, 10)}`, { view: 'mail', thread: r.thread_id }], { view: 'mail' }, 'bad'],
-      ['alarm-clock', 'Vėluojančios užduotys', o.tasks.overdue, r => [r.title, `terminas ${r.due_date}`], { view: 'todos' }, 'bad'],
-      ['shopping-bag', 'Nauji užsakymai', o.open, r => [`#${r.order_id} ${r.customer_name || ''}`, `${storeName(r.store_id)} · ${r.total} ${r.currency} · ${r.date_created.slice(0, 10)}`, { view: 'orders', search: String(r.order_id) }], { view: 'orders' }, 'good'],
-      ['inbox', 'Laukia gamybos', o.production.waiting, prod, { view: 'production' }, ''],
-      ['hammer', 'Gaminama', o.production.making, prod, { view: 'production' }, ''],
-      ['package-check', 'Paruošta siųsti', o.production.ready, prod, { view: 'production' }, 'good'],
-      ['calendar-clock', 'Terminai per 7 d.', o.production.upcoming, prod, { view: 'production' }, 'warn'],
-      ['file-text', 'Pateikti pasiūlymai', o.quotes, r => [r.customer_name, `${r.description} · ${r.amount} ${r.currency}`], { view: 'deals' }, ''],
-      ['receipt', 'Neapmokėtos sąskaitos', o.invoices, r => [`${r.invoice_number} ${r.buyer_name || ''}`, `${money(r.total, 2)} · iki ${r.due_date || '—'}`], { view: 'invoices' }, 'warn'],
-      ['check-square', 'Užduotys per 7 d.', o.tasks.upcoming, r => [r.title, `terminas ${r.due_date}`], { view: 'todos' }, ''],
-    ];
-    const busy = all.filter(a => a[2].length);
-    const idle = all.filter(a => !a[2].length).map(a => a[1].toLowerCase());
-    const link = l => `data-link='${esc(JSON.stringify(l))}'`;
-    return { sub: 'Spustelėkite eilutę, kad išskleistumėte', html: `<div>${busy.map(([icon, title, rows, render, to, tone]) => `<details class="mb-group ${tone}">
-        <summary><span class="mb-ico"><i data-lucide="${icon}"></i></span><span><b>${title}</b><small>${esc(render(rows[0])[0])}</small></span><strong>${rows.length}</strong></summary>
-        ${rows.slice(0, 5).map(r => { const [a, b, l] = render(r); return `<button type="button" class="mb-row" ${link(l || to)}><span class="grow"><span>${esc(a)}</span><small>${esc(b)}</small></span></button>`; }).join('')}
-        <button type="button" class="mb-row more" ${link(to)}>${rows.length > 5 ? `Visi ${rows.length} →` : 'Atidaryti →'}</button></details>`).join('') || empty('Šiandien nieko neatidėliotino')}</div>
-      ${foot(`${idle.length ? `Tuščia: ${idle.join(', ')}. ` : ''}Klientu laikomas tas, kas pirko, turi sandorį arba gavo atsakymą.${o.otherEmails ? ` Kitų neatsakytų laiškų: ${o.otherEmails}.` : ''}`)}` };
   },
   insights() {
     const rank = { bad: 0, warn: 1, good: 2, info: 3 };
@@ -729,7 +729,7 @@ function renderHome() {
   root.innerHTML = `<div class="mb-bar"><nav class="mb-tabs" role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === current}" class="${id === current ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav>
       <span class="mb-pop"><button type="button" class="mb-chip" id="mb-customize"><i data-lucide="sliders-horizontal"></i>Tinkinti</button><div class="mb-menu" id="mb-widgets" hidden style="width:330px"></div></span></div>
     <div class="mb-banner">${note}</div>
-    ${current === 'overview' ? headCards() : ''}
+    ${current === 'overview' ? actionBoard() + headCards() : ''}
     ${current === 'overview' || current === 'profit' ? qualityBanner() : ''}
     <div class="mb-grid">${visible.map((id, i) => {
       const [, title, span] = WIDGETS[id];
@@ -780,6 +780,7 @@ function onHomeClick(e) {
   if (d.grain) { grain = d.grain; el.parentElement.querySelectorAll('[data-grain]').forEach(b => b.classList.toggle('on', b === el)); return draw.revenue(); }
   if (d.series) { hiddenSeries.has(d.series) ? hiddenSeries.delete(d.series) : hiddenSeries.add(d.series); el.classList.toggle('on'); el.setAttribute('aria-pressed', !hiddenSeries.has(d.series)); return draw.revenue(); }
   if (d.basis) { savePrefs({ basis: d.basis }).then(loadHome); return; }
+  if (d.actionGroup) return openActions(d.actionGroup);
   if (d.action === 'classify') return openUnclassified();
   if (d.action === 'reset-scenario') { scenario = null; return renderHome(); }
   if (d.action === 'target') {

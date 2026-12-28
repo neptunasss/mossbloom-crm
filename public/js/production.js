@@ -174,6 +174,11 @@
     try {
       state.data = await api(`/api/production?period=${state.period}`);
       render();
+      if (state.pending) {
+        const id = state.pending;
+        state.pending = null;
+        if (state.data.items.some(x => x.id === id)) openCard(id);
+      }
     } catch {
       $('gm-content').innerHTML = '<p class="gm-empty gm-empty-page">Nepavyko įkelti gamybos. <button type="button" class="gm-btn" data-action="reload">Bandyti dar kartą</button></p>';
     }
@@ -441,6 +446,8 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) closeDrawer(); });
   }
 
+  window.showProduction = flag => { state.flag = flag; state.scope = 'active'; };
+  window.openProductionCard = id => { state.pending = id; };
   window.initProduction = () => {
     if (!bound) bind();
     load();

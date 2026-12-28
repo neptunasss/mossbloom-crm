@@ -257,5 +257,6 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
   };
   window.loadDeals = load;
+  window.showDeals = filter => { state.filter = filter; };
   window.openDealModal = async id => { if (!state.data) await load(); openDeal(id); };
 })();
