@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Parduotuvės and monitoring (2026-12-28) — not deployed
+## Operational upgrade, phase 2: Parduotuvės and monitoring (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Parduotuvės page: seven markets (mossbloom.se added, not connected). Website, WooCommerce API, order sync, email and mail sync each have their own state; GA4, Search Console, Google Ads and Merchant Center show as not connected. Missing environment variable names are listed, never values.
@@ -16,6 +16,9 @@
 ### Still to do
 - Recovery is not announced, only failure (once a day while it lasts).
 - Mail signatures and Kainodara texts for Swedish are unchecked or absent.
+
+### Deployment status
+Deployed after a backup; migration 016 applied; integrity ok, existing row counts unchanged. First live check: six websites answered; mossbloom.se does not resolve (no alert).
 
 ## Operational upgrade, phase 2: Užsakymai, Užduotys, Klientai (2026-12-28) — deployed 2026-12-28
 
