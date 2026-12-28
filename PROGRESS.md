@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Apskaita (2026-12-28) — not deployed
+## Operational upgrade, phase 2: Apskaita (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Seven tabs: financial summary, cash flow, income, expenses, unclassified expenses, VAT and taxes, monthly reports. Period and store choice shared; CSV per period and per month.
@@ -21,6 +21,9 @@
 
 ### Still to do
 - Dates in lists still use the shared English month names (Lithuanian pass).
+
+### Deployment status
+Deployed after a backup; migration 013 applied; integrity ok, existing row counts unchanged.
 
 ## Operational upgrade, phase 2: Kainodara (2026-12-28) — deployed 2026-12-28
 
