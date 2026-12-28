@@ -16,6 +16,14 @@ function normalizeUrl(raw) {
   return stripped.startsWith('http') ? stripped : `https://${stripped}`;
 }
 
+/** Read-only request to a shop's REST API. */
+async function shopGet(store, path) {
+  const res = await axios.get(`${normalizeUrl(store.url)}/wp-json/wc/v3/${path}`, {
+    auth: { username: store.key, password: store.secret }, timeout: 30000,
+  });
+  return res.data;
+}
+
 async function fetchOrders(store, page = 1, perPage = 100) {
   const baseUrl = normalizeUrl(store.url);
   const apiUrl = `${baseUrl}/wp-json/wc/v3/orders`;
@@ -61,4 +69,4 @@ async function fetchAllStoreOrders(store) {
   return orders;
 }
 
-module.exports = { stores, fetchAllStoreOrders };
+module.exports = { stores, fetchAllStoreOrders, shopGet };

@@ -1,4 +1,4 @@
-const CACHE = 'mossbloom-v5';
+const CACHE = 'mossbloom-v6';
 const PRECACHE = [
   '/',
   '/css/styles.css',

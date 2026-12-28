@@ -636,3 +636,32 @@ button.gm-tile:hover { background: var(--mb-raise); }
   .gm-print dd { margin: 0; }
   .gm-print ul { list-style: none; padding: 0; line-height: 1.9; }
 }
+
+/* ── Produktai ──────────────────────────────────────────────────────────── */
+.cat-summary { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cat-summary .gm-tile-sub { overflow-wrap: anywhere; }
+.cat-vat { padding: 10px 14px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r-s); font-size: 13px; color: var(--mb-text-2); }
+.cat-vat summary, .cat-block summary { cursor: pointer; color: var(--mb-text); }
+.cat-vat ul { margin: 10px 0; padding-left: 18px; line-height: 1.7; }
+.cat-vat p { margin: 0; color: var(--mb-text-3); }
+.cat-warn { color: var(--mb-amber); }
+.cat-block { display: flex; flex-direction: column; gap: 10px; }
+.cat-block h4 { margin: 0; }
+.cat-block > .gm-btn { align-self: flex-start; }
+.cat-history { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+.cat-history li { display: grid; grid-template-columns: 90px 90px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--mb-line); }
+.cat-store { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cat-listing { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--mb-surface); border-radius: var(--mb-r-s); min-width: 0; }
+.cat-listing.gone { opacity: .55; }
+.cat-listing-name { overflow-wrap: anywhere; }
+.cat-listing-name a { color: var(--mb-text); }
+.cat-listing-name span, .cat-listing small { color: var(--mb-text-3); }
+.cat-listing dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.cat-listing dt { font-size: 11.5px; color: var(--mb-text-3); }
+.cat-listing dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cat-good { color: var(--mb-lime); }
+.cat-warn, .cat-listing dd.cat-warn { color: var(--mb-amber); }
+.cat-bad { color: var(--mb-red); }
+.cat-listing .gm-stage { width: 100%; font-size: 12.5px; }
+@container (max-width: 1100px) { .cat-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 640px) { .cat-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

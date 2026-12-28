@@ -178,6 +178,27 @@ const MIGRATIONS = [
       WHERE o.store_id = production_queue.store_id AND CAST(o.order_id AS TEXT) = production_queue.order_id)
     WHERE stage = 'pristatyta' AND delivered_at IS NULL;
   `)],
+
+  // shop listings, the products they belong to, and dated costs (excluding VAT)
+  ['011_catalog', db => db.exec(`
+    CREATE TABLE catalog_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, model TEXT NOT NULL,
+      size TEXT NOT NULL DEFAULT '', sku TEXT DEFAULT '', notes TEXT DEFAULT ''
+    );
+    CREATE TABLE catalog_listings (
+      store_id TEXT NOT NULL, wc_id INTEGER NOT NULL, variation_id INTEGER NOT NULL DEFAULT 0,
+      name TEXT, variant TEXT, size TEXT, frame TEXT, price REAL, currency TEXT, price_includes_tax INTEGER,
+      tax_rate REAL, stock_status TEXT, status TEXT, image TEXT, url TEXT, sku TEXT, categories TEXT,
+      product_id INTEGER NOT NULL, manual INTEGER NOT NULL DEFAULT 0, synced_at TEXT,
+      PRIMARY KEY (store_id, wc_id, variation_id)
+    );
+    CREATE TABLE cost_versions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL,
+      frame_cost REAL NOT NULL DEFAULT 0, moss_cost REAL NOT NULL DEFAULT 0, extras_cost REAL NOT NULL DEFAULT 0,
+      consumption TEXT DEFAULT '', note TEXT DEFAULT '', source TEXT NOT NULL DEFAULT 'manual',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

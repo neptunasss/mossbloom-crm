@@ -1,217 +1,267 @@
 'use strict';
 
-let productsData  = [];
-let productsStats = null;
-let productFilter = { store: 'all', type: 'all', sort: 'margin_pct' };
-let expandedProductId = null;
-let b2bPanelProduct   = null;
+// Kept global: Kainodara and invoice suggestions read the standard price list from it.
+let productsData = [];
+let b2bPanelProduct = null;
 
-async function initProducts() {
-  if (productsData.length) {
-    renderProductsStats();
-    renderProductsTable();
-    return;
-  }
-  await loadProducts();
-}
+// Produktai: one catalogue across the shops, with costs and margins without VAT.
+(() => {
+  const STANDARD_VAT = { LT: 21, DK: 25, DE: 19, NL: 21, FR: 20, LV: 21 };
+  const STOCK = { instock: 'Yra', outofstock: 'Nėra', onbackorder: 'Užsakoma' };
+  const STORE = Object.fromEntries(window.STORE_LIST.map(s => [s.id, s]));
+  const state = { data: null, q: '', store: '', model: 'standard', size: '', stock: '', sort: 'margin', flag: '', open: null };
 
-async function loadProducts() {
-  try {
-    const [{ products }, stats] = await Promise.all([
-      api('/api/products'),
-      api('/api/products/stats'),
-    ]);
-    productsData  = products || [];
-    productsStats = stats;
-    renderProductsStats();
-    renderProductsTable();
-  } catch {
-    toast('Klaida kraunant produktus', 'error');
-  }
-}
+  const $ = id => document.getElementById(id);
+  const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
+  const icons = () => window.lucide && lucide.createIcons();
+  const money = (n, currency = 'EUR') => (n == null ? '—' : new Intl.NumberFormat('lt-LT', { style: 'currency', currency }).format(n));
+  const pct = n => (n == null ? '—' : `${n.toLocaleString('lt-LT', { maximumFractionDigits: 1 })} %`);
+  const range = (a, b, f) => (a == null ? '—' : a === b ? f(a) : `${f(a)} – ${f(b)}`);
+  const tone = m => (m == null ? '' : m >= 60 ? 'good' : m >= 40 ? 'warn' : 'bad');
+  const photo = (url, name) => (/^https?:\/\//.test(url || '')
+    ? `<img class="gm-thumb" src="${esc(url)}" alt="" loading="lazy">`
+    : `<span class="gm-thumb gm-thumb-empty" title="${esc(name)}">${icon('leaf')}</span>`);
+  const sizeLabel = s => (s ? `${s} cm` : '');
 
-function renderProductsStats() {
-  const el = document.getElementById('products-stats');
-  if (!el) return;
-  const s = productsStats || {};
-  const mostSold = [...productsData].sort((a, b) => b.units_sold - a.units_sold)[0] || null;
-
-  el.innerHTML = `
-    <div class="prod-stat-card">
-      <div class="prod-stat-label">Best Margin</div>
-      <div class="prod-stat-value" style="color:var(--green-deep)">${s.best_margin ? p1(s.best_margin.margin_pct) + '%' : '—'}</div>
-      <div class="prod-stat-name">${esc(s.best_margin?.name || '')} <span class="prod-store-pill prod-store-${(s.best_margin?.store||'').toLowerCase()}">${esc(s.best_margin?.store||'')}</span></div>
-    </div>
-    <div class="prod-stat-card">
-      <div class="prod-stat-label">Worst Margin</div>
-      <div class="prod-stat-value" style="color:var(--red)">${s.worst_margin ? p1(s.worst_margin.margin_pct) + '%' : '—'}</div>
-      <div class="prod-stat-name">${esc(s.worst_margin?.name || '')} <span class="prod-store-pill prod-store-${(s.worst_margin?.store||'').toLowerCase()}">${esc(s.worst_margin?.store||'')}</span></div>
-    </div>
-    <div class="prod-stat-card">
-      <div class="prod-stat-label">Avg Margin</div>
-      <div class="prod-stat-value">${s.avg_margin != null ? p1(s.avg_margin) + '%' : '—'}</div>
-      <div class="prod-stat-name">${s.total_products || 0} produktų</div>
-    </div>
-    <div class="prod-stat-card">
-      <div class="prod-stat-label">Daugiausiai parduota</div>
-      <div class="prod-stat-value">${mostSold?.units_sold || '—'}</div>
-      <div class="prod-stat-name">${esc(mostSold?.name || 'Nėra duomenų')}</div>
-    </div>
-  `;
-}
-
-function getFilteredProducts() {
-  let list = [...productsData];
-  if (productFilter.store !== 'all') list = list.filter(p => p.store === productFilter.store);
-  if (productFilter.type === 'ball') list = list.filter(p => !p.moss_type.toLowerCase().includes('mix'));
-  else if (productFilter.type === 'mix') list = list.filter(p => p.moss_type.toLowerCase().includes('mix'));
-  const k = productFilter.sort;
-  list.sort((a, b) => k === 'name' ? a.name.localeCompare(b.name) : (b[k] || 0) - (a[k] || 0));
-  return list;
-}
-
-function renderProductsTable() {
-  const tbody = document.getElementById('products-tbody');
-  if (!tbody) return;
-  const list = getFilteredProducts();
-
-  if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--text-secondary)">Nėra produktų</td></tr>`;
-    return;
+  function visible() {
+    const q = state.q.toLowerCase();
+    const list = state.data.products.filter(p =>
+      (state.model === 'all' || (state.model === 'standard' ? p.standard : p.model === state.model))
+      && (!state.store || p.stores.includes(state.store))
+      && (!state.size || p.size === state.size)
+      && (!state.stock || (state.stock === 'in') === p.in_stock)
+      && (state.flag !== 'nocost' || p.cost == null)
+      && (!q || [p.name, p.sku, ...p.listings.map(l => l.name)].join(' ').toLowerCase().includes(q)));
+    const by = {
+      margin: p => -(p.margin_avg ?? -1e9), units: p => -p.units, revenue: p => -p.revenue,
+      size: p => parseInt(p.size.replace('ø', ''), 10) || 1e6, name: () => 0,
+    }[state.sort];
+    return list.sort((a, b) => by(a) - by(b) || a.name.localeCompare(b.name, 'lt', { numeric: true }));
   }
 
-  tbody.innerHTML = list.flatMap(p => {
-    const mcls     = p.margin_pct >= 65 ? 'green' : p.margin_pct >= 50 ? 'amber' : 'red';
-    const mcolor   = mcls === 'green' ? 'var(--green)' : mcls === 'amber' ? 'var(--orange)' : 'var(--red)';
-    const storeCls = p.store === 'LT' ? 'lt' : p.store === 'DK' ? 'dk' : 'de';
-    const isExp    = expandedProductId === p.id;
-    const barW     = Math.min(p.margin_pct, 100).toFixed(1);
-
-    // Show real WC product name when store filter matches
-    const displayName = (productFilter.store === 'LT' && p.lt_name)
-      ? p.lt_name
-      : (productFilter.store === 'DK' && p.dk_name)
-      ? p.dk_name
-      : p.name;
-    const hasWcName = (p.store === 'LT' && p.lt_name) || (p.store === 'DK' && p.dk_name);
-    const wcNameHint = hasWcName
-      ? ` <span class="prod-wc-name" title="WooCommerce: ${esc(p.store === 'LT' ? p.lt_name : p.dk_name)}">${esc(p.store === 'LT' ? p.lt_name : p.dk_name)}</span>`
-      : '';
-
-    const mainRow = `
-<tr class="prod-row${isExp ? ' expanded' : ''}" data-id="${p.id}" onclick="toggleProductExpand(${p.id})">
-  <td class="prod-name-cell">
-    <span class="prod-internal-name">${esc(p.name)}</span>
-    ${hasWcName ? `<span class="prod-wc-name">${esc(p.store === 'LT' ? (p.lt_name||'') : (p.dk_name||''))}</span>` : ''}
-  </td>
-  <td><span class="prod-store-pill prod-store-${storeCls}">${esc(p.store)}</span></td>
-  <td style="color:var(--text-secondary);font-size:12px">${esc(p.moss_type)}</td>
-  <td class="text-right">€${p2(p.total_cost)}</td>
-  <td class="text-right">€${p2(p.sell_price_eur)}</td>
-  <td class="text-right" style="color:var(--green-deep)">€${p2(p.gross_profit)}</td>
-  <td>
-    <div class="margin-bar-wrap">
-      <div class="margin-bar-bg"><div class="margin-bar-fill ${mcls}" style="width:${barW}%"></div></div>
-      <span class="margin-pct-label ${mcls}">${p1(p.margin_pct)}%</span>
-    </div>
-  </td>
-  <td class="text-right">${p.units_sold}</td>
-  <td class="text-right">${p.revenue_total > 0 ? '€' + p2(p.revenue_total) : '—'}</td>
-</tr>`;
-
-    if (!isExp) return [mainRow];
-
-    const extrasHtml = p.extras_cost > 0 ? `
-      <span class="prod-cost-divider">+</span>
-      <div class="prod-cost-item">
-        <div class="prod-cost-lbl">Extras</div>
-        <div class="prod-cost-val">€${p2(p.extras_cost)}</div>
-      </div>` : '';
-
-    const dkkHtml = p.sell_price_dkk ? `
-      <div class="prod-cost-item" style="margin-left:8px">
-        <div class="prod-cost-lbl">DKK kaina</div>
-        <div class="prod-cost-val">${Math.round(p.sell_price_dkk)} DKK</div>
-      </div>` : '';
-
-    const expandRow = `
-<tr class="prod-expand-row">
-  <td colspan="9">
-    <div class="prod-expand-inner">
-      <div class="prod-expand-costs">
-        <div class="prod-cost-item">
-          <div class="prod-cost-lbl">Rėmai</div>
-          <div class="prod-cost-val">€${p2(p.frame_cost)}</div>
-        </div>
-        <span class="prod-cost-divider">+</span>
-        <div class="prod-cost-item">
-          <div class="prod-cost-lbl">Samanos</div>
-          <div class="prod-cost-val">€${p2(p.moss_cost)}</div>
-        </div>
-        ${extrasHtml}
-        <span class="prod-cost-divider">=</span>
-        <div class="prod-cost-item">
-          <div class="prod-cost-lbl">Savikaina</div>
-          <div class="prod-cost-val" style="color:var(--red)">€${p2(p.total_cost)}</div>
-        </div>
-        ${dkkHtml}
-      </div>
-      <div class="prod-margin-visual">
-        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px">Marža</div>
-        <div class="prod-margin-bar-lg">
-          <div style="height:100%;border-radius:5px;width:${barW}%;background:${mcolor};transition:width .4s"></div>
-        </div>
-        <div style="font-size:13px;font-weight:600;margin-top:4px">${p1(p.margin_pct)}% marža · €${p2(p.gross_profit)} pelnas</div>
-      </div>
-      <button class="btn-add-b2b" onclick="event.stopPropagation();openB2bPanelForProduct(${p.id})">Pridėti į B2B užsakymą</button>
-    </div>
-  </td>
-</tr>`;
-
-    return [mainRow, expandRow];
-  }).join('');
-}
-
-function toggleProductExpand(id) {
-  expandedProductId = expandedProductId === id ? null : id;
-  renderProductsTable();
-}
-
-function setProductStore(store) {
-  productFilter.store = store;
-  document.querySelectorAll('.prod-filter-store').forEach(b =>
-    b.classList.toggle('active', b.dataset.store === store)
-  );
-  renderProductsTable();
-}
-
-function setProductType(type) {
-  productFilter.type = type;
-  document.querySelectorAll('.prod-filter-type').forEach(b =>
-    b.classList.toggle('active', b.dataset.type === type)
-  );
-  renderProductsTable();
-}
-
-function setProductSort(sort) {
-  productFilter.sort = sort;
-  renderProductsTable();
-}
-
-async function syncProductNamesFromWC() {
-  const btn = document.getElementById('sync-names-btn');
-  if (btn) { btn.disabled = true; btn.textContent = '↻ Syncing…'; }
-  try {
-    const r = await api('/api/products/sync-names', { method: 'POST' });
-    toast(`Atnaujinta: LT ${r.lt}, DK ${r.dk} pavadinimų`);
-    productsData = [];
-    await loadProducts();
-  } catch (err) {
-    toast('Klaida: ' + err.message, 'error');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '↻ Atnaujinti pavadinimus'; }
+  function renderSummary() {
+    const standard = state.data.products.filter(p => p.standard);
+    const rated = standard.filter(p => p.margin_avg != null).sort((a, b) => b.margin_avg - a.margin_avg);
+    const sold = [...state.data.products].sort((a, b) => b.units - a.units)[0];
+    const avg = rated.length ? rated.reduce((n, p) => n + p.margin_avg, 0) / rated.length : null;
+    const nocost = state.data.products.filter(p => p.cost == null && !['material', 'flowers', 'other'].includes(p.model)).length;
+    const tile = (label, value, sub, extra = '', attrs = '') => `<${attrs ? 'button type="button"' : 'div'} class="gm-tile ${extra}" ${attrs}><span class="gm-tile-label">${label}</span><strong>${value}</strong><span class="gm-tile-sub">${esc(sub)}</span></${attrs ? 'button' : 'div'}>`;
+    $('cat-summary').innerHTML = [
+      tile('Didžiausia marža', pct(rated[0]?.margin_avg), rated[0]?.name || 'Nėra duomenų', 'good'),
+      tile('Mažiausia marža', pct(rated.at(-1)?.margin_avg), rated.at(-1)?.name || 'Nėra duomenų', tone(rated.at(-1)?.margin_avg)),
+      tile('Vidutinė marža', pct(avg), `${rated.length} standartiniai produktai`),
+      tile('Daugiausiai parduota', sold?.units || '—', sold?.units ? sold.name : 'Per 12 mėn. pardavimų nėra'),
+      tile('Be savikainos', nocost, 'įveskite, kad matytumėte maržą', `${nocost ? 'warn' : ''} ${state.flag === 'nocost' ? 'on' : ''}`, `data-flag="nocost" aria-pressed="${state.flag === 'nocost'}"`),
+    ].join('');
   }
-}
+
+  function renderVat() {
+    const rows = state.data.stores.filter(s => s.connected && s.listings).map(s => {
+      const std = STANDARD_VAT[s.label];
+      const note = s.tax_rate == null ? `Parduotuvėje PVM tarifas nenustatytas, todėl PVM neskaičiuojamas. Šalies standartinis tarifas – ${std} %.`
+        : s.tax_rate !== std ? `Parduotuvė taiko ${s.tax_rate} %, o šalies standartinis tarifas – ${std} %.` : '';
+      return { s, note };
+    });
+    const warnings = rows.filter(r => r.note).length;
+    $('cat-vat').innerHTML = rows.length ? `
+      <summary>PVM parduotuvėse ${warnings ? `<span class="gm-chip warn">${warnings} patikrinti su buhaltere</span>` : ''}</summary>
+      <ul>${rows.map(({ s, note }) => `<li><strong>${esc(s.name)}</strong>: kainos ${s.includes_tax ? 'su PVM' : 'be PVM'}, ${s.tax_rate == null ? 'tarifo nėra' : `tarifas ${s.tax_rate} %`}. ${note ? `<span class="cat-warn">${esc(note)}</span>` : ''}</li>`).join('')}</ul>
+      <p>Marža visada skaičiuojama nuo kainos be PVM; savikaina įvedama be PVM.</p>` : '';
+    $('cat-vat').hidden = !rows.length;
+  }
+
+  function render() {
+    renderSummary();
+    renderVat();
+    const sizes = [...new Set(state.data.products.map(p => p.size).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'lt', { numeric: true }));
+    $('cat-size').innerHTML = '<option value="">Visi matmenys</option>' + sizes.map(v => `<option value="${v}"${v === state.size ? ' selected' : ''}>${sizeLabel(v)}</option>`).join('');
+    const synced = state.data.stores.map(s => s.synced_at).filter(Boolean).sort().at(-1);
+    $('cat-synced').textContent = synced ? `Atnaujinta iš parduotuvių ${synced.slice(0, 16)} (UTC)` : 'Parduotuvių duomenys dar neatsiųsti';
+    const list = visible();
+    $('cat-content').innerHTML = list.length ? `
+      <table class="gm-table">
+        <thead><tr><th>Produktas</th><th>Parduotuvės</th><th>Savikaina be PVM</th><th>Kaina be PVM</th><th>Marža</th><th>Parduota 12 mėn.</th><th>Pajamos be PVM</th></tr></thead>
+        <tbody>${list.map(p => `
+          <tr>
+            <td data-label="Produktas"><button type="button" class="gm-row-open" data-open="${p.id}">${photo(p.image, p.name)}<span><span class="gm-card-name">${esc(p.name)}</span><span class="gm-card-order">${esc(p.model_label)}${p.sku ? ` · ${esc(p.sku)}` : ''}</span></span></button></td>
+            <td data-label="Parduotuvės"><span class="gm-chips">${p.stores.map(s => `<span class="gm-chip">${STORE[s]?.label || s}</span>`).join('') || '—'}</span></td>
+            <td data-label="Savikaina">${p.cost == null ? '<span class="gm-chip warn">Neįvesta</span>' : money(p.cost)}</td>
+            <td data-label="Kaina be PVM">${range(p.price_min, p.price_max, money)}</td>
+            <td data-label="Marža">${p.margin_min == null ? '—' : `<span class="gm-chip ${tone(p.margin_min)}">${range(p.margin_min, p.margin_max, pct)}</span>`}</td>
+            <td data-label="Parduota">${p.units || '—'}</td>
+            <td data-label="Pajamos">${p.units ? money(p.revenue) : '—'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>` : '<p class="gm-empty gm-empty-page">Pagal šiuos filtrus produktų nėra.</p>';
+    icons();
+  }
+
+  async function load() {
+    try {
+      state.data = await api('/api/catalog');
+      render();
+      if (!productsData.length) productsData = (await api('/api/products')).products || [];
+    } catch {
+      if (!state.data) $('cat-content').innerHTML = '<p class="gm-empty gm-empty-page">Nepavyko įkelti produktų. <button type="button" class="gm-btn" data-action="reload">Bandyti dar kartą</button></p>';
+    }
+  }
+
+  // ── drawer ─────────────────────────────────────────────────────────────────
+  const field = (name, label, value, extra = '') => `<label class="gm-field"><span>${label}</span><input name="${name}" value="${esc(value ?? '')}" ${extra}></label>`;
+
+  function drawer(p) {
+    const cost = p.history[0] || {};
+    const others = [...state.data.products].sort((a, b) => a.name.localeCompare(b.name, 'lt', { numeric: true }));
+    const byStore = {};
+    for (const l of p.listings) (byStore[l.store_id] ||= []).push(l);
+    const amount = name => field(name, { frame_cost: 'Rėmas, €', moss_cost: 'Samanos, €', extras_cost: 'Kita, €' }[name], cost[name] ?? '', 'type="number" min="0" step="0.01" inputmode="decimal"');
+    $('cat-drawer').innerHTML = `
+      <div class="gm-panel" role="dialog" aria-modal="true" aria-labelledby="cat-title">
+        <header>
+          <div><span class="gm-card-order">${esc([p.model_label, sizeLabel(p.size), p.shape === 'round' ? 'apvalus' : p.shape === 'rect' ? 'stačiakampis' : ''].filter(Boolean).join(' · '))}</span><h2 id="cat-title">${esc(p.name)}</h2></div>
+          <button type="button" class="gm-move" data-action="close" aria-label="Uždaryti">${icon('x')}</button>
+        </header>
+        <div class="gm-panel-body">
+          ${p.image ? `<img class="gm-photo" src="${esc(p.image)}" alt="${esc(p.name)}">` : ''}
+
+          <form id="cat-cost" class="cat-block">
+            <h4>Savikaina be PVM${p.cost != null ? `: ${money(p.cost)}` : ''}</h4>
+            ${cost.source === 'seed' ? '<p class="gm-note">Šie skaičiai paimti iš pradinės lentelės ir dar nepatikrinti su tiekėjų kainomis.</p>' : ''}
+            <div class="gm-grid">
+              ${amount('frame_cost')}${amount('moss_cost')}${amount('extras_cost')}
+              ${field('consumption', 'Medžiagų sąnaudos', cost.consumption, 'placeholder="pvz. 1,2 kg samanų"')}
+              ${field('note', 'Kodėl keičiama', '', 'placeholder="pvz. nauja tiekėjo kaina"')}
+            </div>
+            <button type="submit" class="gm-btn primary">Išsaugoti naują savikainą</button>
+          </form>
+          ${p.history.length > 1 ? `<details class="cat-block"><summary>Savikainos istorija (${p.history.length})</summary><ul class="cat-history">${p.history.map(v => `<li><span>${esc((v.created_at || '').slice(0, 10))}</span><strong>${money(v.total)}</strong><span>${esc(v.source === 'seed' ? 'Pradinė lentelė' : v.note || '')}</span></li>`).join('')}</ul></details>` : ''}
+
+          <div class="cat-block">
+            <h4>Parduotuvėse</h4>
+            ${Object.entries(byStore).map(([id, rows]) => `
+              <div class="cat-store">
+                <strong>${esc(STORE[id]?.name || id)}</strong>
+                ${rows.map(l => `
+                  <div class="cat-listing ${l.status === 'gone' ? 'gone' : ''}">
+                    <div class="cat-listing-name">${/^https:\/\//.test(l.url || '') ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>` : esc(l.name)}${l.variant ? ` <span>${esc(l.variant)}</span>` : ''}</div>
+                    <dl>
+                      <div><dt>Su PVM</dt><dd>${money(l.gross, l.currency)}</dd></div>
+                      <div><dt>Be PVM</dt><dd>${money(l.net, l.currency)}${l.currency !== 'EUR' ? ` <small>${money(l.netEUR)}</small>` : ''}</dd></div>
+                      <div><dt>Pelnas</dt><dd>${money(l.profit)}</dd></div>
+                      <div><dt>Marža</dt><dd class="cat-${tone(l.margin)}">${pct(l.margin)}</dd></div>
+                      <div><dt>Likutis</dt><dd>${l.status === 'gone' ? 'Išimta' : STOCK[l.stock_status] || '—'}</dd></div>
+                      <div><dt>Parduota</dt><dd>${l.units || '—'}</dd></div>
+                    </dl>
+                    <select class="gm-stage" data-listing="${l.store_id}/${l.wc_id}/${l.variation_id}" aria-label="Priskirta produktui">
+                      ${others.map(o => `<option value="${o.id}"${o.id === p.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}
+                    </select>
+                  </div>`).join('')}
+              </div>`).join('') || '<p class="gm-note">Šio produkto nė viena parduotuvė šiuo metu nerodo.</p>'}
+          </div>
+
+          <form id="cat-info" class="cat-block">
+            <h4>Vidinė informacija</h4>
+            <div class="gm-grid">
+              ${field('name', 'Vidinis pavadinimas', p.name, 'required')}
+              ${field('sku', 'SKU', p.sku)}
+              <label class="gm-field wide"><span>Pastabos</span><textarea name="notes" rows="2">${esc(p.notes || '')}</textarea></label>
+            </div>
+            <button type="submit" class="gm-btn">Išsaugoti informaciją</button>
+          </form>
+        </div>
+        <footer>${p.price_max != null ? `<button type="button" class="gm-btn" data-action="b2b">Pridėti į B2B užsakymą</button>` : ''}</footer>
+      </div>`;
+    $('cat-drawer').hidden = false;
+    icons();
+  }
+
+  let opener = null;
+  function open(id) {
+    state.open = state.data.products.find(p => p.id === id);
+    if (!state.open) return;
+    opener = opener || document.activeElement;
+    drawer(state.open);
+    $('cat-drawer').querySelector('[data-action="close"]').focus();
+  }
+  function close() {
+    $('cat-drawer').hidden = true;
+    state.open = null;
+    if (opener?.isConnected) opener.focus();
+    opener = null;
+  }
+
+  async function send(url, method, body, message) {
+    try {
+      const result = await api(url, { method, body: JSON.stringify(body) });
+      if (message) toast(message);
+      await load();
+      if (state.open) open(state.open.id);
+      return result;
+    } catch (e) {
+      toast(e.message || 'Nepavyko išsaugoti', 'error');
+      return null;
+    }
+  }
+
+  let bound = false;
+  function bind() {
+    bound = true;
+    const root = $('view-products');
+    document.body.append($('cat-drawer'));
+    root.addEventListener('click', async e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.open) open(Number(t.dataset.open));
+      else if (t.dataset.flag) { state.flag = state.flag ? '' : t.dataset.flag; state.model = state.flag ? 'all' : 'standard'; $('cat-model').value = state.model; render(); }
+      else if (t.dataset.action === 'reload') load();
+      else if (t.dataset.action === 'sync') {
+        t.disabled = true;
+        t.textContent = 'Siunčiama iš parduotuvių…';
+        const result = await send('/api/catalog/sync', 'POST', {});
+        t.disabled = false;
+        t.textContent = 'Atnaujinti iš parduotuvių';
+        if (result) {
+          const failed = Object.entries(result.results).filter(([, v]) => v === 'klaida').map(([id]) => STORE[id]?.name || id);
+          toast(failed.length ? `Nepavyko: ${failed.join(', ')}` : 'Atnaujinta', failed.length ? 'error' : undefined);
+        }
+      }
+    });
+    root.addEventListener('change', e => {
+      const key = { 'cat-store': 'store', 'cat-model': 'model', 'cat-size': 'size', 'cat-stock': 'stock', 'cat-sort': 'sort' }[e.target.id];
+      if (key) { state[key] = e.target.value; render(); }
+    });
+    $('cat-search').addEventListener('input', e => { state.q = e.target.value.trim(); if (state.data) render(); });
+
+    const panel = $('cat-drawer');
+    panel.addEventListener('click', e => {
+      if (e.target === panel) return close();
+      const action = e.target.closest('[data-action]')?.dataset.action;
+      if (action === 'close') close();
+      else if (action === 'b2b') {
+        const p = state.open;
+        const listing = p.listings.find(l => l.store_id === 'bloom_lt' && l.status === 'live') || p.listings.find(l => l.gross != null);
+        close();
+        openB2bPanel({ name: p.name, sell_price_eur: listing?.currency === 'EUR' ? listing.gross : p.price_max });
+      }
+    });
+    panel.addEventListener('submit', e => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      if (e.target.id === 'cat-cost') send(`/api/catalog/${state.open.id}/costs`, 'POST', body, 'Nauja savikaina išsaugota');
+      else send(`/api/catalog/${state.open.id}`, 'PATCH', body, 'Išsaugota');
+    });
+    panel.addEventListener('change', e => {
+      const ref = e.target.dataset.listing;
+      if (ref) send(`/api/catalog/listings/${ref}`, 'PATCH', { product_id: Number(e.target.value) }, 'Priskirta kitam produktui');
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
+  }
+
+  window.initProducts = () => {
+    if (!bound) bind();
+    load();
+  };
+})();
 
 // ── B2B Slide Panel ─────────────────────────────────────────────────────────
 
@@ -281,8 +331,3 @@ async function submitB2bPanel() {
     btn.disabled = false;
   }
 }
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function p1(n) { return (Math.round((n || 0) * 10)  / 10).toFixed(1); }
-function p2(n) { return (Math.round((n || 0) * 100) / 100).toFixed(2); }

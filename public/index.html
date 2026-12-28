@@ -647,62 +647,52 @@
 
     <!-- ── Products View ── -->
     <div class="view" id="view-products" hidden>
-      <div class="content-body">
+      <div class="gm">
+        <div class="gm-summary cat-summary" id="cat-summary"></div>
 
-        <!-- KPI row -->
-        <div class="products-stats-row" id="products-stats">
-          <div class="prod-stat-card"><div class="prod-stat-label">Best Margin</div><div class="prod-stat-value">—</div></div>
-          <div class="prod-stat-card"><div class="prod-stat-label">Worst Margin</div><div class="prod-stat-value">—</div></div>
-          <div class="prod-stat-card"><div class="prod-stat-label">Avg Margin</div><div class="prod-stat-value">—</div></div>
-          <div class="prod-stat-card"><div class="prod-stat-label">Daugiausiai parduota</div><div class="prod-stat-value">—</div></div>
-        </div>
-
-        <!-- Filter bar -->
-        <div class="products-filter-bar">
-          <div class="toggle-group">
-            <button class="toggle-btn active prod-filter-store" data-store="all" onclick="setProductStore('all')">Visi</button>
-            <button class="toggle-btn prod-filter-store" data-store="LT" onclick="setProductStore('LT')">LT</button>
-            <button class="toggle-btn prod-filter-store" data-store="DK" onclick="setProductStore('DK')">DK</button>
-          </div>
-          <div class="toggle-group">
-            <button class="toggle-btn active prod-filter-type" data-type="all" onclick="setProductType('all')">Visi tipai</button>
-            <button class="toggle-btn prod-filter-type" data-type="ball" onclick="setProductType('ball')">Ball moss</button>
-            <button class="toggle-btn prod-filter-type" data-type="mix" onclick="setProductType('mix')">Mix</button>
-          </div>
-          <select class="products-sort-select" onchange="setProductSort(this.value)">
-            <option value="margin_pct">Rikiuoti: marža %</option>
-            <option value="gross_profit">Rikiuoti: pelnas €</option>
-            <option value="sell_price_eur">Rikiuoti: kaina</option>
-            <option value="name">Rikiuoti: pavadinimas</option>
-            <option value="units_sold">Rikiuoti: parduota</option>
+        <div class="gm-toolbar">
+          <input type="search" id="cat-search" class="gm-control gm-search" placeholder="Ieškoti produkto" aria-label="Ieškoti produkto">
+          <select id="cat-store" class="gm-control" aria-label="Parduotuvė">
+            <option value="">Visos parduotuvės</option>
+            <option value="bloom_lt">bloom.lt</option>
+            <option value="mossbloom_dk">mossbloom.dk</option>
+            <option value="mossbloom_de">mossbloom.de</option>
+            <option value="mossbloom_nl">mossbloom.nl</option>
+            <option value="mossbloom_fr">mossbloom.fr</option>
+            <option value="mossbloom_lv">mossbloom.lv</option>
+            <option value="mossbloom_se" disabled>mossbloom.se (netrukus)</option>
           </select>
-          <button class="btn-secondary" id="sync-names-btn" onclick="syncProductNamesFromWC()" title="Atnaujinti pavadinimus iš WooCommerce">↻ Atnaujinti pavadinimus</button>
+          <select id="cat-model" class="gm-control" aria-label="Tipas">
+            <option value="standard">Standartiniai paveikslai</option>
+            <option value="ball">Kupstinės samanos</option>
+            <option value="mix">Mišrios samanos</option>
+            <option value="trio">Trio rinkiniai</option>
+            <option value="unique">Vienetiniai kūriniai</option>
+            <option value="material">Samanos (medžiaga)</option>
+            <option value="flowers">Dirbtinės gėlės</option>
+            <option value="all">Visi produktai</option>
+          </select>
+          <select id="cat-size" class="gm-control" aria-label="Matmenys"><option value="">Visi matmenys</option></select>
+          <select id="cat-stock" class="gm-control" aria-label="Likutis">
+            <option value="">Bet koks likutis</option>
+            <option value="in">Yra parduotuvėje</option>
+            <option value="out">Nėra</option>
+          </select>
+          <select id="cat-sort" class="gm-control" aria-label="Rikiavimas">
+            <option value="margin">Pagal maržą</option>
+            <option value="units">Pagal pardavimus</option>
+            <option value="revenue">Pagal pajamas</option>
+            <option value="size">Pagal matmenis</option>
+            <option value="name">Pagal pavadinimą</option>
+          </select>
+          <button type="button" class="gm-btn" data-action="sync">Atnaujinti iš parduotuvių</button>
         </div>
 
-        <!-- Table -->
-        <div class="products-table-wrap">
-          <table class="products-table">
-            <thead>
-              <tr>
-                <th>Produktas</th>
-                <th>Parduotuvė</th>
-                <th>Samanų tipas</th>
-                <th class="text-right">Savikaina</th>
-                <th class="text-right">Kaina</th>
-                <th class="text-right">Pelnas</th>
-                <th>Marža</th>
-                <th class="text-right">Parduota*</th>
-                <th class="text-right">Pajamos*</th>
-              </tr>
-            </thead>
-            <tbody id="products-tbody">
-              <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--text-secondary)">Kraunama…</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:11px;color:var(--text-muted);margin-top:8px">* Apytiksliai — pagal WooCommerce užsakymų eilutes (paskutinės 365 d.)</p>
-
+        <details class="cat-vat" id="cat-vat" hidden></details>
+        <div id="cat-content"><p class="gm-empty gm-empty-page">Kraunama…</p></div>
+        <p class="gm-card-sub" id="cat-synced"></p>
       </div>
+      <div class="gm-drawer" id="cat-drawer" hidden></div>
     </div>
 
     <!-- ── Kainodara View ── -->

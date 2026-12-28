@@ -45,6 +45,7 @@ app.use('/api/files',      require('./routes/files'));
 app.use('/api/accounting', require('./routes/accounting'));
 app.use('/api/dashboard',  require('./routes/dashboard'));
 app.use('/api/production', require('./routes/production').router);
+app.use('/api/catalog',    require('./routes/catalog'));
 app.use('/api/products',  require('./routes/products'));
 app.use('/api/invoices',  require('./routes/invoices'));
 app.use('/api/clients',   require('./routes/clients'));
@@ -136,7 +137,7 @@ app.listen(PORT, () => {
 
   const jobs       = require('./services/jobs');
   const sheetsSync = require('./services/sheets-sync');
-  const { syncProductNames }        = require('./services/product-names');
+  const catalog = require('./services/catalog');
   const { importClientsFromOrders } = require('./services/clients-import');
 
   jobs.schedule('woocommerce-orders', async () => {
@@ -178,5 +179,6 @@ app.listen(PORT, () => {
   const reminders = require('./services/task-reminders');
   jobs.schedule('task-reminders', async () => ({ sent: await reminders.sendDue() }), 30 * 60 * 1000, 60000, { retries: 0 });
 
-  setTimeout(() => syncProductNames().catch(err => console.error('[product-names]', err.message)), 20000);
+  catalog.seedCosts();
+  jobs.schedule('catalog-sync', () => catalog.sync(), 24 * 60 * 60 * 1000, 20000, { retries: 0 });
 });

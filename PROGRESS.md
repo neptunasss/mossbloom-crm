@@ -1,5 +1,26 @@
 # Progress
 
+## Operational upgrade, phase 2: Produktai (2026-12-28) — committed, not deployed
+
+### Completed
+- Catalogue read from each connected shop (never written back): products, sizes, frame variants, prices, stock, pictures, tax setting and currency. Daily job plus a button.
+- The same design is grouped across shops by size and moss type; unique pieces, raw moss and flowers are kept apart. A listing can be moved to another product by hand and stays there.
+- Margins use the price without VAT for every shop, whether the shop stores prices with or without it. Costs are entered without VAT and kept as dated versions.
+- The page shows which shops have no tax rate or one that differs from the country's standard rate.
+
+### Found in the live shops
+- The old table worked out LT margins from prices that include VAT and DK margins from prices without it.
+- mossbloom.dk charges 21 % (Denmark's standard rate is 25 %), mossbloom.de has no tax rate, mossbloom.fr applies 21 % (France 20 %). For the accountant.
+
+### Database changes
+- 011_catalog: catalog_products, catalog_listings, cost_versions. Starting costs are copied from the old products table and marked unverified. A backup is taken first. The old table is unchanged.
+
+### Test results
+- `npm test`: 52 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px. The shop reading is tested against recorded-style answers; the first real sync happens after deploy.
+
+### Still to do
+- Kainodara still uses the old price table. Localised names are shown per shop listing, not edited here. mossbloom.se and .lv are not connected.
+
 ## Operational upgrade, phase 2: Gamyba (2026-12-28) — deployed 2026-12-28
 
 ### Completed

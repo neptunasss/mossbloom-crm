@@ -45,17 +45,6 @@ function dkMossType(name) {
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 
-// POST /api/products/sync-names — fetch real product names from WooCommerce
-router.post('/sync-names', requireAuth, async (req, res) => {
-  try {
-    const { syncProductNames } = require('../services/product-names');
-    const result = await syncProductNames();
-    res.json({ ok: true, lt: result.lt, dk: result.dk });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
 // GET /api/products
 router.get('/', requireAuth, (req, res) => {
   const products = db.prepare('SELECT id,sku,name,moss_type,store,frame_cost,moss_cost,extras_cost,total_cost,sell_price_eur,sell_price_dkk,gross_profit,margin_pct,lt_name,dk_name FROM products ORDER BY margin_pct DESC').all();
@@ -125,20 +114,6 @@ router.get('/', requireAuth, (req, res) => {
       units_sold:    sales[p.sku]?.units   || 0,
       revenue_total: Math.round((sales[p.sku]?.revenue || 0) * 100) / 100,
     })),
-  });
-});
-
-// GET /api/products/stats
-router.get('/stats', requireAuth, (req, res) => {
-  const products = db.prepare('SELECT * FROM products').all();
-  if (!products.length) return res.json({ best_margin: null, worst_margin: null, avg_margin: 0, total_products: 0 });
-  const sorted    = [...products].sort((a, b) => b.margin_pct - a.margin_pct);
-  const avgMargin = products.reduce((s, p) => s + p.margin_pct, 0) / products.length;
-  res.json({
-    best_margin:    { name: sorted[0].name,               store: sorted[0].store,               margin_pct: sorted[0].margin_pct },
-    worst_margin:   { name: sorted[sorted.length-1].name, store: sorted[sorted.length-1].store, margin_pct: sorted[sorted.length-1].margin_pct },
-    avg_margin:     Math.round(avgMargin * 10) / 10,
-    total_products: products.length,
   });
 });
 
