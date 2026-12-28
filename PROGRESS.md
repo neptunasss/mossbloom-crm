@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: B2B (2026-12-28) — not deployed
+## Operational upgrade, phase 2: B2B (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - 13 stages from new enquiry to finished or lost, shown as groups; payment and Gamyba status are kept separately and shown on each card.
@@ -22,6 +22,9 @@
 
 ### Still to do
 - Orders coming from the sheet stay in Užsakymai and are not turned into opportunities. Follow-up reminders reach Telegram only if task reminders are switched on.
+
+### Deployment status
+Deployed after a backup; migration 014 applied; integrity ok, existing row counts unchanged. All 41 existing deals were leads with no amount and are now "Nauja užklausa".
 
 ## Operational upgrade, phase 2: Apskaita (2026-12-28) — deployed 2026-12-28
 
