@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Kainodara (2026-12-28) — not deployed
+## Operational upgrade, phase 2: Kainodara (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Standard prices: every standard product with each shop's current price (with and without VAT), cost and margin.
@@ -17,6 +17,9 @@
 
 ### Still to do
 - Real supplier prices for moss, frame, backing and work. Translations of the printed quotation have not been checked by native speakers.
+
+### Deployment status
+Deployed after a backup; migration 012 applied; integrity ok, existing row counts unchanged.
 
 ## Operational upgrade, phase 2: Produktai (2026-12-28) — deployed 2026-12-28
 
