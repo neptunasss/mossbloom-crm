@@ -6,6 +6,7 @@ const $mb = id => document.getElementById(id);
 
 async function savePrefs(patch) {
   Object.assign(mbPrefs, patch);
+  if (!canSee('home')) return;
   try { await api('/api/dashboard/prefs', { method: 'PUT', body: JSON.stringify(patch) }); }
   catch (err) { toast('Nustatymų išsaugoti nepavyko: ' + err.message, 'error'); }
 }
@@ -99,7 +100,7 @@ function closePalette() {
 async function searchPalette(q) {
   const run = ++paletteRun;
   const needle = q.trim().toLowerCase();
-  const pages = PAGES.filter(([, l]) => l.toLowerCase().includes(needle)).map(([view, label]) => ({ group: 'Puslapiai', label, link: { view } }));
+  const pages = PAGES.filter(([v, l]) => canSee(v) && l.toLowerCase().includes(needle)).map(([view, label]) => ({ group: 'Puslapiai', label, link: { view } }));
   paletteItems = pages;
   paletteSel = 0;
   renderPalette(needle.length >= 2 ? 'Ieškoma…' : '');
@@ -117,7 +118,7 @@ async function searchPalette(q) {
     ...value(clients, 'clients').filter(c => has(c.name, c.email, c.company)).slice(0, 5).map(c => ({ group: 'Klientai', label: c.name || c.email, hint: c.email, link: { view: 'clients' } })),
     ...value(mail, 'threads').slice(0, 5).map(t => ({ group: 'Laiškai', label: t.subject || '(be temos)', hint: t.from_email, link: { view: 'mail', thread: t.id } })),
     ...value(todos, 'todos').filter(t => has(t.title, t.description)).slice(0, 5).map(t => ({ group: 'Užduotys', label: t.title, hint: t.due_date, link: { view: 'todos' } })),
-  ];
+  ].filter(i => canSee(i.link.view));
   renderPalette('');
 }
 
@@ -131,7 +132,7 @@ function renderPalette(status) {
 }
 
 async function initShell() {
-  try { Object.assign(mbPrefs, await api('/api/dashboard/prefs')); } catch {}
+  if (canSee('home')) try { Object.assign(mbPrefs, await api('/api/dashboard/prefs')); } catch {}
   applySidebar();
 
   $mb('mb-collapse').onclick = () => { savePrefs({ sidebar: mbPrefs.sidebar === 'mini' ? 'full' : 'mini' }); applySidebar(); };

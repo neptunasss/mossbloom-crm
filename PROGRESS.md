@@ -1,5 +1,23 @@
 # Progress
 
+## Operational upgrade, phase 5: staff roles and handover (2026-12-28) — not deployed
+
+### Completed
+- Five roles (Savininkas, Vadovas, Gamybos darbuotojas, Klientų aptarnavimas, Buhalterija), enforced on the server for every signed-in request; anything not granted is refused. Menus, search and the dashboard row show only what the role can open.
+- "Darbuotojai ir teisės" (owner only): add a person, change role, set a temporary password, disable (signs them out at once). The existing login becomes the owner.
+- Expense attachments are hidden from roles without accounting.
+- Handover documents in Lithuanian: `docs/naudojimas.md`, `docs/priklausomybes.md`, `docs/atkurimas.md`, `docs/perdavimas.md`; `scripts/reset-password.js` for a locked-out owner.
+
+### Database changes
+- Migration 017: `users.role`, `users.name`, `users.active`.
+
+### Test results
+- `npm test`: 78 pass, 0 fail. Production, support and accounting logins clicked through every menu page in the preview with no refused requests.
+
+### Known blockers
+- Restore and file-backup steps are written but not rehearsed. Uploaded files have no automatic backup, and all database copies sit on the same volume.
+- The account-owner column in `docs/priklausomybes.md` is for the owner to fill in.
+
 ## Operational upgrade, phase 2: dashboard actions (2026-12-28) — deployed 2026-12-28
 
 ### Completed

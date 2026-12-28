@@ -38,6 +38,7 @@ app.use(session({
 const ordersModule = require('./routes/orders');
 
 app.use('/api/auth',       require('./routes/auth'));
+app.use('/api/users',      require('./routes/users'));
 app.use('/api/orders',     ordersModule.router);
 app.use('/api/customers',  require('./routes/customers'));
 app.use('/api/stores',     require('./routes/stores'));

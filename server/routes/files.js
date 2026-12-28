@@ -4,6 +4,7 @@ const multer  = require('multer');
 const path    = require('path');
 const fs      = require('fs');
 const requireAuth = require('../middleware/auth');
+const { allowed } = require('../services/permissions');
 const db = require('../database');
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');
@@ -43,6 +44,9 @@ const upload = multer({
   },
 });
 
+// expense attachments are only for those who may open accounting
+const hidden = (req, file) => !!file.accounting_id && !allowed(req.user.role, 'GET', '/api/accounting');
+
 // List files for an order, deal, or accounting entry
 router.get('/', requireAuth, (req, res) => {
   const { store_id, order_id, deal_id, accounting_id, production_id } = req.query;
@@ -54,7 +58,7 @@ router.get('/', requireAuth, (req, res) => {
   if (accounting_id){ query += ' AND accounting_id = ?'; params.push(Number(accounting_id)); }
   if (production_id){ query += ' AND production_id = ?'; params.push(Number(production_id)); }
   query += ' ORDER BY uploaded_at DESC';
-  res.json({ files: db.prepare(query).all(...params) });
+  res.json({ files: db.prepare(query).all(...params).filter(f => !hidden(req, f)) });
 });
 
 // Upload
@@ -87,7 +91,7 @@ router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
 // Serve / view file inline
 router.get('/:id', requireAuth, (req, res) => {
   const file = db.prepare('SELECT * FROM order_files WHERE id = ?').get(Number(req.params.id));
-  if (!file) return res.status(404).json({ error: 'Failas nerastas' });
+  if (!file || hidden(req, file)) return res.status(404).json({ error: 'Failas nerastas' });
 
   const filePath = path.join(uploadsDir, file.filename);
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Failas nerastas diske' });

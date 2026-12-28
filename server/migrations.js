@@ -264,6 +264,13 @@ const MIGRATIONS = [
       fails INTEGER NOT NULL DEFAULT 0, last_ok TEXT, error TEXT
     );
   `)],
+
+  // staff roles; the existing login becomes the owner
+  ['017_staff_roles', db => db.exec(`
+    ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'owner';
+    ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

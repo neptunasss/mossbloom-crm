@@ -129,7 +129,7 @@
       </a>
     </nav>
 
-    <div class="sidebar-stores">
+    <div class="sidebar-stores" data-needs="orders">
       <div class="sidebar-section-title">Parduotuvės</div>
       <div id="store-status"></div>
     </div>
@@ -166,12 +166,12 @@
         </select>
         <span id="mb-range" class="mb-home-only" hidden><input type="date" id="mb-from" class="mb-control" aria-label="Nuo"> <input type="date" id="mb-to" class="mb-control" aria-label="Iki"></span>
         <select id="mb-store" class="mb-control mb-home-only" aria-label="Parduotuvė"></select>
-        <button id="sync-btn" class="btn-icon" title="Sinchronizuoti parduotuves" aria-label="Sinchronizuoti parduotuves">
+        <button id="sync-btn" data-needs="mail" class="btn-icon" title="Sinchronizuoti parduotuves" aria-label="Sinchronizuoti parduotuves">
           <i data-lucide="refresh-cw" id="sync-icon"></i>
         </button>
         <button id="new-b2b-btn" class="btn-primary" hidden>+ B2B užsakymas</button>
         <button id="new-deal-btn" class="btn-primary" hidden>+ Sandoris</button>
-        <div class="mb-pop">
+        <div class="mb-pop" data-needs="notifications">
           <button type="button" class="btn-icon" id="mb-bell" aria-label="Pranešimai"><i data-lucide="bell"></i></button>
           <span class="mb-bell-count" id="mb-bell-count" hidden></span>
           <div class="mb-menu" id="mb-notifications" hidden></div>
@@ -179,9 +179,10 @@
         <div class="mb-pop">
           <button type="button" class="btn-icon" id="mb-user" aria-label="Paskyra ir nustatymai"><span class="mb-avatar" id="user-avatar">A</span></button>
           <div class="mb-menu" id="mb-user-menu" hidden style="width:240px">
-            <div class="mb-row" style="cursor:default"><span class="grow"><span id="user-name">admin</span><small>Mossbloom CRM</small></span></div>
-            <button type="button" class="mb-row" onclick="goTo({view:'home'});setTimeout(()=>document.getElementById('mb-customize')?.click(),600)">Tinkinti apžvalgą</button>
-            <button type="button" class="mb-row" onclick="goTo({view:'notifications'})">Pranešimų nustatymai</button>
+            <div class="mb-row" style="cursor:default"><span class="grow"><span id="user-name">admin</span><small id="user-role">Mossbloom CRM</small></span></div>
+            <button type="button" class="mb-row" data-users hidden onclick="goTo({view:'users'})">Darbuotojai ir teisės</button>
+            <button type="button" class="mb-row" data-needs="home" onclick="goTo({view:'home'});setTimeout(()=>document.getElementById('mb-customize')?.click(),600)">Tinkinti apžvalgą</button>
+            <button type="button" class="mb-row" data-needs="notifications" onclick="goTo({view:'notifications'})">Pranešimų nustatymai</button>
             <button type="button" class="mb-row" data-change-password>Keisti slaptažodį</button>
             <button type="button" class="mb-row" id="logout-btn">Atsijungti</button>
           </div>
@@ -593,6 +594,20 @@
 
     <div class="view or-view" id="view-or-suppressions" hidden>
       <div class="content-body" id="or-suppressions-root"></div>
+    </div>
+
+    <div class="view" id="view-users" hidden>
+      <div class="gm">
+        <p class="gm-note">Darbuotojas mato tik savo rolės puslapius, o serveris neleidžia kitų veiksmų. Išjungta paskyra iškart atjungiama.</p>
+        <form id="us-form" class="gm-toolbar" autocomplete="off">
+          <input name="username" class="gm-control" placeholder="Vartotojo vardas" aria-label="Vartotojo vardas" required>
+          <input name="name" class="gm-control" placeholder="Vardas, pavardė" aria-label="Vardas, pavardė">
+          <select name="role" class="gm-control" aria-label="Rolė" required></select>
+          <input name="password" type="password" class="gm-control" placeholder="Slaptažodis (bent 10)" aria-label="Slaptažodis" autocomplete="new-password" minlength="10" required>
+          <button type="submit" class="gm-btn primary">Pridėti darbuotoją</button>
+        </form>
+        <div id="us-content"><p class="gm-empty gm-empty-page">Kraunama…</p></div>
+      </div>
     </div>
 
     <div class="view" id="view-stores" hidden>
@@ -1201,6 +1216,7 @@
 <script src="/js/invoices.js"></script>
 <script src="/js/clients.js"></script>
 <script src="/js/shops.js"></script>
+<script src="/js/users.js"></script>
 <script src="/js/todos.js"></script>
 <script src="/js/mail.js"></script>
 <script src="/js/outreach.js"></script>

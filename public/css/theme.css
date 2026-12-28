@@ -803,3 +803,6 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .mb-action:hover { border-color: var(--mb-lime); }
 .mb-action:focus-visible { outline: 2px solid var(--mb-lime); outline-offset: 2px; }
 .mb-actions-clear { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--mb-text-3); }
+
+/* pages and buttons a role may not use */
+.sidebar [hidden], .mb-menu [hidden], [data-needs][hidden] { display: none !important; }

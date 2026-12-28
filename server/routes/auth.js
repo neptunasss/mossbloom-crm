@@ -5,6 +5,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const db = require('../database');
 const requireAuth = require('../middleware/auth');
+const { ROLES, views } = require('../services/permissions');
 
 // the old built-in password is public in the source history
 const isWeak = password => password === 'mossbloom2024' || password.length < 10;
@@ -23,7 +24,7 @@ router.post('/login', (req, res) => {
   if (recent(key).length >= 8) return res.status(429).json({ error: 'Per daug bandymų. Pabandykite po 15 minučių.' });
 
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+  if (!user || !user.active || !bcrypt.compareSync(password, user.password_hash)) {
     failures.set(key, [...recent(key), Date.now()]);
     return res.status(401).json({ error: 'Neteisingas vartotojo vardas arba slaptažodis' });
   }
@@ -58,9 +59,9 @@ router.post('/logout', (req, res) => {
 
 router.get('/status', (req, res) => {
   const s = req.session;
-  const user = s?.userId && db.prepare('SELECT session_version FROM users WHERE id = ?').get(s.userId);
-  if (user && user.session_version === (s.version ?? 1)) {
-    return res.json({ authenticated: true, username: s.username, weakPassword: !!s.weak });
+  const user = s?.userId && db.prepare('SELECT session_version, role, active FROM users WHERE id = ?').get(s.userId);
+  if (user && user.active && user.session_version === (s.version ?? 1)) {
+    return res.json({ authenticated: true, username: s.username, weakPassword: !!s.weak, role: user.role, roleName: ROLES[user.role], views: views(user.role) });
   }
   res.json({ authenticated: false });
 });

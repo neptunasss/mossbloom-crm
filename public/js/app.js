@@ -34,13 +34,13 @@ const state = {
 
 document.addEventListener('DOMContentLoaded', async () => {
   await checkAuth();
-  await Promise.all([loadSyncStatus()]);
+  if (canSee('orders')) await loadSyncStatus();
   setupListeners();
   await initShell();
   initDeals();
   initAccounting();
   initHome();
-  loadMailboxes();
+  if (canSee('mail')) loadMailboxes();
   openStartView();
 });
 
@@ -51,9 +51,29 @@ async function checkAuth() {
     document.getElementById('user-name').textContent = data.username;
     document.getElementById('user-avatar').textContent = data.username.charAt(0).toUpperCase();
     document.getElementById('weak-password').hidden = !data.weakPassword;
+    applyAccess(data);
   } catch {
     redirect('/login.html');
   }
+}
+
+// The server enforces access; this only hides what the role cannot open.
+let access = null;
+const canSee = view => !access || access.includes(view) || view === 'inv-create' && access.includes('invoices');
+
+function applyAccess({ role, roleName, views }) {
+  access = views;
+  document.getElementById('user-role').textContent = roleName || 'Mossbloom CRM';
+  document.querySelector('[data-users]').hidden = role !== 'owner';
+  if (!views) return;
+  document.querySelectorAll('.nav-item[data-view]').forEach(n => { n.hidden = !canSee(n.dataset.view); });
+  // a section title with nothing left under it
+  document.querySelectorAll('.nav-section-label').forEach(label => {
+    let next = label.nextElementSibling;
+    while (next && !next.matches('.nav-section-label') && !(next.matches('.nav-item') && !next.hidden)) next = next.nextElementSibling;
+    label.hidden = !next?.matches('.nav-item');
+  });
+  document.querySelectorAll('[data-needs]').forEach(el => { el.hidden = !canSee(el.dataset.needs); });
 }
 
 // A Telegram link (/?mail=<thread>) survives the trip through the login page
@@ -67,7 +87,7 @@ function openStartView() {
     state.filters.search = query.get('search') || '';
     return switchView(view);
   }
-  if (!id) return switchView('home');
+  if (!id || !canSee('mail')) return switchView(access ? access[0] : 'home');
   history.replaceState(null, '', '/');
   switchView('mail');
   loadMailboxes().then(() => openThread(id));
@@ -96,6 +116,7 @@ function setupPasswordDialog() {
 // ── View switching ─────────────────────────────────────────────────────────────
 
 function switchView(view) {
+  if (!canSee(view)) return;
   state.currentView = view;
 
   document.querySelectorAll('.view').forEach(v => v.hidden = true);
@@ -104,7 +125,7 @@ function switchView(view) {
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.remove('active'));
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
-  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys', stores: 'Parduotuvės',
+  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys', stores: 'Parduotuvės', users: 'Darbuotojai',
     mail: 'Laiškai', notifications: 'Pranešimai',
     'or-dashboard': 'Outreach', 'or-campaigns': 'Kampanijos', 'or-leads': 'Potencialūs klientai', 'or-inbox': 'Outreach atsakymai', 'or-mailboxes': 'Pašto dėžutės', 'or-warmup': 'Warmup', 'or-suppressions': 'Blokavimai' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
@@ -120,7 +141,7 @@ function switchView(view) {
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','stores','mail','notifications'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','stores','users','mail','notifications'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
@@ -135,6 +156,7 @@ function switchView(view) {
   if (view === 'clients')    initClients();
   if (view === 'todos')      initTodos();
   if (view === 'stores')     initStores();
+  if (view === 'users')      initUsers();
   if (view === 'mail')       initMail();
   if (view === 'notifications') initNotifications();
   if (typeof orOnView === 'function') orOnView(view); // starts/stops outreach auto-refresh

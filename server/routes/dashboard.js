@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const requireAuth = require('../middleware/auth');
+const { views } = require('../services/permissions');
 const db = require('../database');
 const dashboard = require('../services/dashboard');
 
@@ -17,7 +18,11 @@ router.get('/', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Laikotarpis per ilgas' });
   }
   try {
-    res.json(await dashboard.build(db, req.query));
+    const data = await dashboard.build(db, req.query);
+    const seen = views(req.user.role);
+    // only what this person can open
+    if (seen) data.actions = data.actions.filter(a => seen.includes(a.all.view));
+    res.json(data);
   } catch (err) {
     console.error('[dashboard]', err.message);
     res.status(500).json({ error: err.message });
