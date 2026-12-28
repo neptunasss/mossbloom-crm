@@ -1,6 +1,6 @@
 'use strict';
 
-// Optional Telegram reminders: once the day before a task is due, once when overdue.
+// Optional Telegram reminders: once a chosen number of days before a task is due, once when overdue.
 const db = require('../database');
 const telegram = require('./telegram');
 const notifications = require('./notifications');
@@ -12,10 +12,9 @@ const hourInVilnius = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 
 async function sendDue({ hour = hourInVilnius() } = {}) {
   if (!telegram.configured || hour < 8 || hour >= 20) return 0;
   const now = today();
-  const tomorrow = new Date(Date.parse(now) + 86400000).toISOString().slice(0, 10);
   const kinds = [
     { column: 'overdue_reminded_at', title: '⚠️ <b>Vėluojanti užduotis</b>', where: 'due_date < ?', arg: now },
-    { column: 'reminded_at', title: '⏰ <b>Artėja užduoties terminas</b>', where: 'due_date BETWEEN ? AND ?', arg: [now, tomorrow] },
+    { column: 'reminded_at', title: '⏰ <b>Artėja užduoties terminas</b>', where: "due_date >= ? AND due_date <= date(?, '+' || remind_days || ' days')", arg: [now, now] },
   ];
   let sent = 0;
   for (const k of kinds) {

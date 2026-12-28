@@ -1,5 +1,24 @@
 # Progress
 
+## Operational upgrade, phase 2: Užsakymai, Užduotys, Klientai (2026-12-28) — not deployed
+
+### Completed
+- Užsakymai: real pages of 50, date, payment, production and delivery filters, payment and Gamyba columns; phone layout.
+- Užduotys: assignee (free text) and filter, daily/weekly/monthly repeats, reminder lead time, B2B link, clickable links to opportunity, email and client.
+- Klientai: segments, country filter, one profile (orders, B2B payments and projects, quotations, emails, tasks, notes, outstanding), also opened from Užsakymai and Laiškai.
+- Duplicate review: suggestions only; merging is confirmed by a person, keeps the removed record in client_merges and keeps its address linked.
+
+### Database changes
+- 015_tasks_and_clients: todos.assignee/repeat/remind_days/next_id, clients.alt_emails, client_merges, client_not_duplicates. A backup is taken first.
+
+### Test results
+- `npm test`: 72 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### Still to do
+- Assignees are names, not user accounts; accounts and roles come with exit readiness.
+- Undoing a merge is manual (the removed record is stored).
+- Delivery status is known only for orders that have a Gamyba card.
+
 ## Operational upgrade, phase 2: B2B (2026-12-28) — deployed 2026-12-28
 
 ### Completed

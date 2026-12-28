@@ -12,7 +12,7 @@ const stats = require('../services/accounting-stats');
 
 // List orders — WooCommerce cache + B2B manual orders
 router.get('/', requireAuth, (req, res) => {
-  const { store, status, search, limit = 300, offset = 0 } = req.query;
+  const { store, status, search, limit = 300, offset = 0, from, to, payment, production, delivery } = req.query;
 
   // Load source tags into a lookup map
   const sourceMap = {};
@@ -26,7 +26,8 @@ router.get('/', requireAuth, (req, res) => {
   if (!store || store === 'all' || store !== 'b2b') {
     let query = `
       SELECT store_id, order_id, customer_name, customer_email,
-             status, total, currency, date_created, producer_status
+             status, total, currency, date_created, producer_status,
+             CASE WHEN json_valid(data) THEN json_extract(data, '$.date_paid') END AS date_paid
       FROM orders_cache WHERE (hidden IS NULL OR hidden = 0)
     `;
     const params = [];
@@ -84,8 +85,27 @@ router.get('/', requireAuth, (req, res) => {
     b.date_created.localeCompare(a.date_created)
   );
 
-  const total   = allOrders.length;
-  const sliced  = allOrders.slice(Number(offset), Number(offset) + Number(limit));
+  // Payment comes from the shop, production and delivery from the Gamyba card.
+  const cards = new Map(db.prepare("SELECT store_id, order_id, stage FROM production_queue WHERE order_id != ''").all()
+    .map(c => [`${c.store_id}:${c.order_id}`, c.stage]));
+  const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  const filtered = allOrders.map(({ date_paid, ...o }) => {
+    const stage = cards.get(`${o.store_id}:${o.order_id}`) || null;
+    return {
+      ...o,
+      production: stage,
+      payment: o.status === 'refunded' ? 'refunded' : ['cancelled', 'failed'].includes(o.status) ? 'void'
+        : date_paid || ['completed', 'paid'].includes(o.status) ? 'paid' : 'unpaid',
+      delivery: stage === 'pristatyta' ? 'delivered' : stage === 'issista' ? 'sent' : stage && stage !== 'atsaukta' ? 'waiting' : 'unknown',
+    };
+  }).filter(o => (!isDate(from) || o.date_created.slice(0, 10) >= from)
+    && (!isDate(to) || o.date_created.slice(0, 10) <= to)
+    && (!payment || o.payment === payment)
+    && (!production || (production === 'none' ? !o.production : o.production === production))
+    && (!delivery || o.delivery === delivery));
+
+  const total   = filtered.length;
+  const sliced  = filtered.slice(Number(offset), Number(offset) + Number(limit));
   res.json({ orders: sliced, total });
 });
 

@@ -63,7 +63,13 @@ async function loadTodos() {
     const store = document.getElementById('todo-store-filter')?.value;
     if (store) p.set('store_id', store);
 
-    const { todos, stats } = await api(`/api/todos?${p}`);
+    const who = document.getElementById('todo-assignee-filter');
+    if (who.value) p.set('assignee', who.value);
+
+    const { todos, stats, assignees } = await api(`/api/todos?${p}`);
+    const chosen = who.value;
+    who.innerHTML = '<option value="">Visi atsakingi</option>' + (assignees || []).map(a => `<option value="${esc(a)}"${a === chosen ? ' selected' : ''}>${esc(a)}</option>`).join('');
+    document.getElementById('todo-assignees').innerHTML = (assignees || []).map(a => `<option value="${esc(a)}">`).join('');
     todosData = todos || [];
     todosStats = stats || {};
     renderTodoStats();
@@ -152,6 +158,11 @@ function renderTodoRow(t, today) {
         ${catTag}
         ${t.store_id ? `<span class="todo-category-tag">${esc(window.STORE_LIST.find(s => s.id === t.store_id)?.name || 'B2B')}</span>` : ''}
         ${t.order_ref ? `<span class="todo-category-tag">${esc(t.order_ref)}</span>` : ''}
+        ${t.assignee ? `<span class="todo-category-tag">${esc(t.assignee)}</span>` : ''}
+        ${t.repeat ? `<span class="todo-category-tag">${{ daily: 'Kasdien', weekly: 'Kas savaitę', monthly: 'Kas mėnesį' }[t.repeat]}</span>` : ''}
+        ${t.deal_id ? `<button type="button" class="todo-link" onclick="event.stopPropagation();switchView('deals');openDealModal(${Number(t.deal_id)})">B2B-D${Number(t.deal_id)}</button>` : ''}
+        ${t.thread_id ? `<a class="todo-link" href="/?mail=${Number(t.thread_id)}" onclick="event.stopPropagation()">Laiškas</a>` : ''}
+        ${t.customer_email ? `<button type="button" class="todo-link" data-email="${esc(t.customer_email)}" onclick="event.stopPropagation();openCustomerPanel(this.dataset.email)">Klientas</button>` : ''}
       </div>
     </div>
     <div class="todo-row-actions">
@@ -253,11 +264,27 @@ function fillTodoModal(t) {
   document.getElementById('todo-edit-order').value = t.order_ref || '';
   document.getElementById('todo-edit-email').value = t.customer_email || '';
   document.getElementById('todo-edit-remind').checked = !!t.remind;
+  document.getElementById('todo-edit-days').value = t.remind_days ?? 1;
+  document.getElementById('todo-edit-assignee').value = t.assignee || '';
+  document.getElementById('todo-edit-repeat').value = t.repeat || '';
+  fillTodoDeals(t.deal_id);
   document.getElementById('todo-edit-link').innerHTML = t.thread_id && _editTodoId
     ? `<a href="/?mail=${Number(t.thread_id)}">Atidaryti susijusį laišką</a>` : '';
   document.getElementById('todo-edit-title-label').textContent = _editTodoId ? 'Redaguoti užduotį' : 'Nauja užduotis';
   document.getElementById('todo-edit-delete-btn').hidden = !_editTodoId;
   document.getElementById('todo-edit-modal').hidden = false;
+}
+
+async function fillTodoDeals(current) {
+  const select = document.getElementById('todo-edit-deal');
+  const keep = current ? `<option value="${Number(current)}" selected>B2B-D${Number(current)}</option>` : '';
+  select.innerHTML = '<option value="">—</option>' + keep;
+  try {
+    const { deals } = await api('/api/deals');
+    select.innerHTML = '<option value="">—</option>' + deals
+      .filter(d => d.id === Number(current) || !['done', 'lost'].includes(d.stage))
+      .map(d => `<option value="${d.id}"${d.id === Number(current) ? ' selected' : ''}>${esc(d.company || d.customer_name)} — ${esc((d.description || '').slice(0, 50))}</option>`).join('');
+  } catch { /* the current link stays selected */ }
 }
 
 function openTodoEdit(id) {
@@ -295,11 +322,15 @@ async function saveTodoEdit() {
     order_ref: document.getElementById('todo-edit-order').value.trim(),
     customer_email: document.getElementById('todo-edit-email').value.trim(),
     remind: document.getElementById('todo-edit-remind').checked,
+    remind_days: document.getElementById('todo-edit-days').value,
+    assignee: document.getElementById('todo-edit-assignee').value.trim(),
+    repeat: document.getElementById('todo-edit-repeat').value,
+    deal_id: document.getElementById('todo-edit-deal').value,
   };
 
   try {
     if (_editTodoId) await api(`/api/todos/${_editTodoId}`, { method: 'PATCH', body: JSON.stringify(data) });
-    else await api('/api/todos', { method: 'POST', body: JSON.stringify({ ...data, ..._todoLinks }) });
+    else await api('/api/todos', { method: 'POST', body: JSON.stringify({ ..._todoLinks, ...data }) });
     toast('Užduotis išsaugota');
     closeTodoEditModal();
     if (state.currentView === 'todos') await loadTodos();

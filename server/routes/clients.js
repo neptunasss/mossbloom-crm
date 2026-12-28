@@ -6,64 +6,34 @@ const requireAuth = require('../middleware/auth');
 const db = require('../database');
 const fx = require('../services/fx');
 
-// GET /api/clients
-router.get('/', requireAuth, async (req, res) => {
-  const { type, search, country } = req.query;
+const clients = require('../services/clients');
+
+const converter = async () => {
   const rate = await fx.getDkkPerEur().catch(() => 7.46);
+  const day = new Date().toISOString().slice(0, 10);
+  return (n, currency) => fx.toEur(n, currency || 'EUR', rate, day);
+};
 
-  let q = 'SELECT * FROM clients WHERE 1=1';
-  const params = [];
-  if (type && type !== 'all') { q += ' AND type = ?'; params.push(type); }
-  if (country) { q += ' AND country = ?'; params.push(country); }
-  if (search) {
-    q += ' AND (name LIKE ? OR company LIKE ? OR email LIKE ?)';
-    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
-  }
-  q += ' ORDER BY name ASC';
-  const clients = db.prepare(q).all(...params);
+router.get('/', requireAuth, async (req, res) => res.json(clients.list(req.query, await converter())));
 
-  // Enrich with order stats
-  const enriched = clients.map(c => {
-    if (!c.email) return { ...c, order_count: 0, total_spent: 0, last_order: null };
+router.get('/duplicates', requireAuth, (req, res) => res.json({ pairs: clients.duplicates() }));
 
-    const orders = db.prepare(`
-      SELECT status, total, currency, date_created FROM orders_cache
-      WHERE customer_email = ? AND (hidden IS NULL OR hidden = 0)
-      ORDER BY date_created DESC
-    `).all(c.email);
-
-    const order_count = orders.length;
-    const total_spent = orders
-      .filter(o => !['cancelled','refunded','failed'].includes(o.status))
-      .reduce((s, o) => s + fx.toEur(parseFloat(o.total) || 0, o.currency, rate), 0);
-    const last_order = orders[0]?.date_created || null;
-
-    return { ...c, order_count, total_spent: Math.round(total_spent * 100) / 100, last_order };
-  });
-
-  // Stats
-  const total   = db.prepare('SELECT COUNT(*) as cnt FROM clients').get().cnt;
-  const b2bCnt  = db.prepare("SELECT COUNT(*) as cnt FROM clients WHERE type='b2b'").get().cnt;
-  const b2cCnt  = db.prepare("SELECT COUNT(*) as cnt FROM clients WHERE type='b2c'").get().cnt;
-  const countries = db.prepare("SELECT COUNT(DISTINCT country) as cnt FROM clients WHERE country IS NOT NULL AND country != ''").get().cnt;
-
-  res.json({ clients: enriched, stats: { total, b2b: b2bCnt, b2c: b2cCnt, countries } });
+router.get('/profile', requireAuth, async (req, res) => {
+  const found = clients.profile(req.query, await converter());
+  if (!found) return res.status(404).json({ error: 'Klientas nerastas' });
+  res.json(found);
 });
 
-// GET /api/clients/:id/orders
-router.get('/:id/orders', requireAuth, (req, res) => {
-  const client = db.prepare('SELECT * FROM clients WHERE id = ?').get(parseInt(req.params.id));
-  if (!client) return res.status(404).json({ error: 'Not found' });
+router.post('/merge', requireAuth, (req, res) => {
+  const result = clients.merge(req.body.keep, req.body.remove);
+  res.status(result.error ? 400 : 200).json(result);
+});
 
-  const orders = client.email
-    ? db.prepare(`
-        SELECT store_id, order_id, customer_name, status, total, currency, date_created
-        FROM orders_cache WHERE customer_email = ? AND (hidden IS NULL OR hidden = 0)
-        ORDER BY date_created DESC LIMIT 20
-      `).all(client.email)
-    : [];
-
-  res.json({ client, orders });
+router.post('/not-duplicates', requireAuth, (req, res) => {
+  const a = Number(req.body.a), b = Number(req.body.b);
+  if (!a || !b) return res.status(400).json({ error: 'Trūksta klientų' });
+  clients.dismiss(a, b);
+  res.json({ ok: true });
 });
 
 // POST /api/clients

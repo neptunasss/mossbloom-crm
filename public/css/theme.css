@@ -746,3 +746,39 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .b2-card .gm-stage { margin-top: auto; padding: 0 8px; }
 .gm-btn.b2-thread { text-align: left; min-width: 0; overflow-wrap: anywhere; margin-right: auto; }
 .b2-group button:focus-visible, .b2-group select:focus-visible, .b2-tile:focus-visible { outline: 2px solid var(--mb-lime); outline-offset: 1px; }
+
+/* ── orders, tasks, clients ─────────────────────────────────────────────── */
+.order-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mb-text-2); }
+.pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px; font-size: 13px; color: var(--mb-text-2); }
+.pager button:disabled { opacity: .4; cursor: default; }
+.todo-link { background: none; border: 0; padding: 0 2px; font: inherit; font-size: 12px; color: var(--mb-lime); text-decoration: underline; cursor: pointer; }
+.todo-lead { display: block; margin-top: 6px; font-size: 13px; color: var(--mb-text-2); }
+.todo-lead input { width: 56px; padding: 4px 6px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: 8px; color: inherit; font: inherit; }
+#cl-content { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cl-name { background: none; border: 0; padding: 0; color: var(--mb-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.cl-name:hover { color: var(--mb-lime); }
+.cl-name:focus-visible, .todo-link:focus-visible { outline: 2px solid var(--mb-lime); outline-offset: 2px; }
+.cl-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-totals div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--mb-line); border-radius: var(--mb-r); font-size: 12px; color: var(--mb-text-3); }
+.cl-totals strong { font-size: 15px; color: var(--mb-text); }
+.cl-contact { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 0; font-size: 13px; }
+.cl-contact div { display: flex; justify-content: space-between; gap: 12px; }
+.cl-contact dt { color: var(--mb-text-3); } .cl-contact dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.cl-notes { width: 100%; resize: vertical; }
+.gm-btn.cl-link { text-align: left; margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.cl-pair { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 12px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); }
+.cl-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; width: 100%; }
+.cl-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+/* the address and source are in the client profile and filters on smaller screens */
+@media (max-width: 1700px) { .orders-table .col-email, .orders-table .col-source { display: none; } }
+@media (max-width: 700px) {
+  .orders-table, .orders-table tbody { display: block; width: 100%; min-width: 0 !important; }
+  .orders-table tbody tr, .orders-table tbody td { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .orders-table thead { display: none; }
+  .orders-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border-bottom: 1px solid var(--mb-line); }
+  .orders-table td { display: block; padding: 0 !important; border: 0 !important; }
+  .orders-table td.col-customer { flex-basis: 55%; flex-grow: 1; white-space: normal; }
+  .orders-table td.col-total { margin-left: auto; font-weight: 600; }
+  .orders-table td.col-actions { flex-basis: 100%; display: flex; gap: 8px; }
+}
+@media (max-width: 500px) { #new-b2b-btn { font-size: 0; } #new-b2b-btn::after { content: "+ B2B"; font-size: 13px; } }

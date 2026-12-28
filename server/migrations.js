@@ -242,6 +242,20 @@ const MIGRATIONS = [
     );
     CREATE INDEX idx_deal_events ON deal_events(deal_id);
   `)],
+
+  // task owners, recurrence and reminder lead time; reversible client merges
+  ['015_tasks_and_clients', db => db.exec(`
+    ALTER TABLE todos ADD COLUMN assignee TEXT;
+    ALTER TABLE todos ADD COLUMN repeat TEXT;
+    ALTER TABLE todos ADD COLUMN remind_days INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE todos ADD COLUMN next_id INTEGER;
+    ALTER TABLE clients ADD COLUMN alt_emails TEXT NOT NULL DEFAULT '';
+    CREATE TABLE client_merges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kept_id INTEGER NOT NULL, removed TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE client_not_duplicates (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

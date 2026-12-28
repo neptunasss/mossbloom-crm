@@ -25,6 +25,7 @@ const PROD_STATUS = {
 
 const state = {
   filters: { store: 'all', status: 'all', search: '' },
+  ordersPage: 0,
   syncing: false,
   currentView: 'orders',
 };
@@ -146,20 +147,30 @@ function switchView(view) {
 
 let orderRows = [];
 
-async function loadOrders({ more = false } = {}) {
+const PAGE_SIZE = 50;
+const PAYMENT_CHIP = { paid: ['good', 'Apmokėta'], unpaid: ['warn', 'Neapmokėta'], refunded: ['', 'Grąžinta'], void: ['', '—'] };
+const CARD_STAGE = { gauta: 'Gauta', laukia: 'Laukia gamybos', gaminama: 'Gaminama', paruosta: 'Paruošta', issista: 'Išsiųsta', pristatyta: 'Pristatyta', atsaukta: 'Atšaukta' };
+
+async function loadOrders({ page = 0 } = {}) {
   setLoading('orders', true);
+  state.ordersPage = page;
   try {
-    const p = new URLSearchParams({ limit: 100, offset: more ? orderRows.length : 0 });
+    const p = new URLSearchParams({ limit: PAGE_SIZE, offset: page * PAGE_SIZE });
+    document.querySelectorAll('.order-filter').forEach(el => { if (el.value) p.set(el.dataset.filter, el.value); });
     if (state.filters.store !== 'all')  p.set('store',  state.filters.store);
     if (state.filters.status !== 'all') p.set('status', state.filters.status);
     if (state.filters.search)           p.set('search', state.filters.search);
 
     const { orders, total } = await api(`/api/orders?${p}`);
-    orderRows = more ? orderRows.concat(orders) : orders;
+    orderRows = orders;
+    // the last row of a page can disappear after a delete
+    if (!orders.length && page > 0) return loadOrders({ page: page - 1 });
     renderOrders(orderRows);
-    const next = document.getElementById('orders-more');
-    next.hidden = orderRows.length >= total;
-    next.textContent = `Rodyti daugiau (${orderRows.length} iš ${total})`;
+    const pager = document.getElementById('orders-pager');
+    pager.hidden = total <= PAGE_SIZE;
+    document.getElementById('orders-range').textContent = `${page * PAGE_SIZE + 1}–${page * PAGE_SIZE + orders.length} iš ${total}`;
+    pager.querySelector('[data-page="-1"]').disabled = page === 0;
+    pager.querySelector('[data-page="1"]').disabled = (page + 1) * PAGE_SIZE >= total;
     document.getElementById('header-count').textContent = `${total} užs.`;
   } catch (err) {
     toast('Nepavyko įkelti užsakymų: ' + err.message, 'error');
@@ -195,7 +206,11 @@ function renderOrders(orders) {
       : esc(o.customer_name || '—');
 
     const ps = o.producer_status || '';
-    const prodBadge = isB2b
+    const [payTone, payLabel] = PAYMENT_CHIP[o.payment] || ['', '—'];
+    // a Gamyba card is the authority once there is one
+    const prodBadge = o.production
+      ? `<button type="button" class="gm-chip" onclick="switchView('production')">${CARD_STAGE[o.production] || o.production}</button>`
+      : isB2b
       ? `<span class="prod-none">—</span>`
       : prod
         ? `<span class="prod-badge" style="background:${prod.bg};color:${prod.text};cursor:pointer" title="Keisti statusą" onclick="cycleProducerStatus('${esc(o.store_id)}',${o.order_id},'${ps}')">${prod.icon} ${ps}</span>`
@@ -224,6 +239,7 @@ function renderOrders(orders) {
       <td class="col-email">${esc(o.customer_email || '')}</td>
       <td class="col-date">${date}</td>
       <td><span class="status-badge" style="background:${status.bg};color:${status.text}">${esc(statusLabel(o.status))}</span></td>
+      <td><span class="gm-chip ${payTone}">${payLabel}</span></td>
       <td>${prodBadge}</td>
       <td class="col-source">${sourceSelect}</td>
       <td class="col-total text-right">${total}</td>
@@ -433,101 +449,6 @@ function focusSearch() {
   if (si) { si.focus(); si.select(); }
 }
 
-// ── Customer Panel ────────────────────────────────────────────────────────────
-
-async function openCustomerPanel(email) {
-  const panel   = document.getElementById('customer-panel');
-  const overlay = document.getElementById('customer-overlay');
-  const body    = document.getElementById('panel-body');
-
-  document.getElementById('panel-name').textContent  = '…';
-  document.getElementById('panel-email').textContent = email;
-  document.getElementById('panel-avatar').textContent = email.charAt(0).toUpperCase();
-  body.innerHTML = '<div class="panel-loading">Loading…</div>';
-
-  panel.classList.add('open');
-  overlay.classList.add('visible');
-
-  try {
-    const data = await api(`/api/customers/${encodeURIComponent(email)}`);
-    renderCustomerPanel(data);
-  } catch (err) {
-    body.innerHTML = `<div class="panel-loading" style="color:#da3633">Failed to load: ${esc(err.message)}</div>`;
-  }
-}
-
-function renderCustomerPanel(data) {
-  document.getElementById('panel-name').textContent   = data.name;
-  document.getElementById('panel-email').textContent  = data.email;
-  document.getElementById('panel-avatar').textContent = (data.name || data.email).charAt(0).toUpperCase();
-
-  const spendLines = Object.entries(data.spendByCurrency || {})
-    .map(([cur, amt]) => fmtTotal(amt, cur))
-    .join(' + ') || '—';
-
-  const storeClassMap = Object.fromEntries(Object.entries(STORES).map(([id, s]) => [id, s.label.toLowerCase()]));
-  const storeLabels = (data.stores || []).map(sid => {
-    const s = STORES[sid];
-    const cls = storeClassMap[sid] || 'default';
-    return s ? `<span class="store-badge store-badge-${cls}">${s.label}</span>` : sid;
-  }).join(' ');
-
-  const orderRows = (data.orders || []).map(o => {
-    const store  = STORES[o.store_id] || { label: '?' };
-    const cls    = storeClassMap[o.store_id] || 'default';
-    const status = STATUS_STYLE[o.status] || { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' };
-    return `<div class="panel-order-row">
-      <span class="store-badge store-badge-${cls}" style="margin-right:6px">${store.label}</span>
-      <span class="panel-order-num">#${o.order_id}</span>
-      <span class="panel-order-date">${fmtDate(o.date_created)}</span>
-      <span class="status-badge" style="background:${status.bg};color:${status.text};margin-left:auto">${esc(statusLabel(o.status))}</span>
-      <span class="panel-order-total">${fmtTotal(o.total, o.currency)}</span>
-    </div>`;
-  }).join('');
-
-  const dealRows = (data.deals || []).map(d => {
-    const status = { pending:'rgba(224,160,48,.18)|#ffcf6e', processing:'rgba(43,179,204,.18)|#7fd8ea', completed:'rgba(181, 231, 132,.15)|#B5E784', cancelled:'rgba(242,118,111,.18)|#ff9d97' }[d.status] || 'rgba(163,182,171,.14)|#b9cbc1';
-    const [bg, text] = status.split('|');
-    return `<div class="panel-order-row">
-      <span style="font-size:11px;color:var(--text-muted);margin-right:6px">DEAL</span>
-      <span class="panel-order-num">${esc(d.description)}</span>
-      <span class="panel-order-date">${d.deal_date ? fmtDate(d.deal_date) : '—'}</span>
-      <span class="status-badge" style="background:${bg};color:${text};margin-left:auto">${esc(statusLabel(d.status))}</span>
-      <span class="panel-order-total">${fmtTotal(d.amount, d.currency)}</span>
-    </div>`;
-  }).join('');
-
-  document.getElementById('panel-body').innerHTML = `
-    <div class="panel-stats">
-      <div class="panel-stat">
-        <div class="panel-stat-val">${data.orders.length + data.deals.length}</div>
-        <div class="panel-stat-lbl">Total orders</div>
-      </div>
-      <div class="panel-stat">
-        <div class="panel-stat-val">${spendLines}</div>
-        <div class="panel-stat-lbl">Total spent</div>
-      </div>
-    </div>
-
-    ${storeLabels ? `<div style="padding:0 16px 12px;display:flex;gap:4px;flex-wrap:wrap">${storeLabels}</div>` : ''}
-
-    ${data.orders.length ? `
-    <div class="panel-section-title">WooCommerce Orders (${data.orders.length})</div>
-    <div class="panel-orders-list">${orderRows}</div>` : ''}
-
-    ${data.deals.length ? `
-    <div class="panel-section-title">Custom Deals (${data.deals.length})</div>
-    <div class="panel-orders-list">${dealRows}</div>` : ''}
-
-    ${!data.orders.length && !data.deals.length ? `
-    <div style="padding:32px;text-align:center;color:var(--text-muted)">No order history found</div>` : ''}
-  `;
-}
-
-function closeCustomerPanel() {
-  document.getElementById('customer-panel').classList.remove('open');
-  document.getElementById('customer-overlay').classList.remove('visible');
-}
 
 // ── Listeners ─────────────────────────────────────────────────────────────────
 
@@ -542,7 +463,11 @@ function setupListeners() {
 
   document.getElementById('sync-btn').addEventListener('click', syncOrders);
   document.getElementById('new-b2b-btn').addEventListener('click', openB2bModal);
-  document.getElementById('orders-more').addEventListener('click', () => loadOrders({ more: true }));
+  document.getElementById('orders-pager').addEventListener('click', e => {
+    const step = Number(e.target.closest('[data-page]')?.dataset.page);
+    if (step) loadOrders({ page: state.ordersPage + step });
+  });
+  document.querySelectorAll('.order-filter').forEach(el => el.addEventListener('change', () => loadOrders()));
   setupPasswordDialog();
 
   document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -563,10 +488,7 @@ function setupListeners() {
   });
 
   // Customer panel close
-  document.getElementById('close-panel-btn').addEventListener('click', closeCustomerPanel);
-  document.getElementById('customer-overlay').addEventListener('click', closeCustomerPanel);
   // Client panel close
-  document.getElementById('client-overlay').addEventListener('click', closeClientPanel);
   // Edit order panel close
   document.getElementById('edit-order-overlay').addEventListener('click', closeEditOrder);
 
@@ -640,7 +562,7 @@ function esc(str) {
 
 function fmtDate(str) {
   if (!str) return '—';
-  return new Date(str).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(str).toLocaleDateString('lt-LT', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function fmtTotal(total, currency) {

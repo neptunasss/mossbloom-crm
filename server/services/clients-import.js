@@ -9,7 +9,7 @@ function importClientsFromOrders() {
     VALUES (?, ?, ?, 'b2c', 'woocommerce')
   `);
   const updCountry = db.prepare(`
-    UPDATE clients SET country = ? WHERE email = ? AND (country IS NULL OR country = '')
+    UPDATE clients SET country = ? WHERE lower(email) = lower(?) AND (country IS NULL OR country = '')
   `);
 
   const rows = db.prepare(`
@@ -20,7 +20,9 @@ function importClientsFromOrders() {
     ORDER BY date_created DESC
   `).all();
 
-  const seen = new Set();
+  // known addresses, including merged ones and other capitalisations, never become new clients
+  const seen = new Set(db.prepare('SELECT email, alt_emails FROM clients').all()
+    .flatMap(r => [r.email, ...r.alt_emails.split(',')]).filter(Boolean).map(e => e.toLowerCase()));
   let wcCount = 0;
   for (const row of rows) {
     let country = '';
@@ -28,12 +30,12 @@ function importClientsFromOrders() {
       const order = JSON.parse(row.data);
       country = order.billing?.country || order.billing_country || '';
     } catch {}
-    if (seen.has(row.customer_email)) {
+    if (seen.has(row.customer_email.toLowerCase())) {
       // Still try to fill missing country for existing records
       if (country) updCountry.run(country, row.customer_email);
       continue;
     }
-    seen.add(row.customer_email);
+    seen.add(row.customer_email.toLowerCase());
     insB2c.run(row.customer_name || '', row.customer_email, country);
     if (country) updCountry.run(country, row.customer_email);
     wcCount++;
