@@ -64,3 +64,14 @@ test('delivered cards leave the board after the chosen days, and undated ones ar
   assert.equal(line(read(), 1).archived, false);
   assert.equal(view.saveArchiveDays(0), null);
 });
+
+test('an old card without a line id, on an order with the name only under shipping, is still filled in', () => {
+  const old = { id: 701, billing: { email: 'a@b.test' }, shipping: { first_name: 'Ona', last_name: 'Testė' },
+    line_items: [{ id: 9, name: 'Skydas', meta_data: [{ key: 'f', display_key: 'Rėmelio spalva', display_value: 'Ruda' }] }] };
+  db.prepare(`INSERT INTO orders_cache (store_id, order_id, customer_name, status, total, currency, date_created, data)
+    VALUES ('bloom_lt', 701, 'x', 'completed', '50', 'EUR', '2026-12-01', ?)`).run(JSON.stringify(old));
+  db.prepare("INSERT INTO production_queue (order_id, store_id, product_name, stage) VALUES ('701', 'bloom_lt', 'Skydas', 'gauta')").run();
+  const card = read().items.find(c => c.order_id === '701');
+  assert.equal(card.customer_name, 'Ona Testė');
+  assert.equal(card.frame_color, 'Ruda');
+});

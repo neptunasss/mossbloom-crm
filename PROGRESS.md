@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Gamyba (2026-12-28) — committed, not deployed
+## Operational upgrade, phase 2: Gamyba (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - New Gamyba page: headline counts (waiting, being made, ready, late, orders to send, delivered per 7/30/90/365 days), six stages, search and filters, board and list views, move buttons and drag-and-drop, phone layout with stage tabs, card drawer, printable worksheet.
@@ -14,7 +14,11 @@
 - 010_production_workspace: workshop fields on production_queue, order_files.production_id, delivery dates filled from the shop's recorded completion time where known. A backup is taken before it runs.
 
 ### Test results
-- `npm test`: 46 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+- `npm test`: 47 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### Deployment status
+Deployed to Railway on 2026-12-28 after a backup; migration 010 applied; integrity ok and row counts unchanged; all five connected stores synced.
+A follow-up fix (customer name from the shipping address; options on cards made before line ids) is committed locally and not yet pushed.
 
 ### Not verified
 - The printed page itself (only its content and the print call were checked).

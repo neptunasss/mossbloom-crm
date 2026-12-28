@@ -59,13 +59,14 @@ function paymentOf(order, status) {
 
 function enrich(row, cached, b2b) {
   const order = cached ? parse(cached.data, {}) : null;
-  const item = order?.line_items?.find(i => (i.id ?? 0) === row.line_item_id);
+  // cards made before line ids were kept are matched by the product name
+  const item = order?.line_items?.find(i => (row.line_item_id == null ? i.name === row.product_name : (i.id ?? 0) === row.line_item_id));
   const options = itemOptions(item);
   const person = a => a?.company || `${a?.first_name || ''} ${a?.last_name || ''}`.trim();
   const ship = order?.shipping;
   return {
     ...row,
-    customer_name: row.customer_name || person(order?.billing) || b2b?.customer_name || '',
+    customer_name: row.customer_name || person(order?.billing) || person(order?.shipping) || b2b?.customer_name || '',
     product_size: row.product_size || options.size || sizeFromName(row.product_name || ''),
     frame_color: row.frame_color || options.frame,
     moss_type: row.moss_type || mossFromName(row.product_name || ''),
