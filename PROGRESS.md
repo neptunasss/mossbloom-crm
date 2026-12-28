@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: dashboard actions (2026-12-28) — not deployed
+## Operational upgrade, phase 2: dashboard actions (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Apžvalga opens with a row of counts for what needs doing: replies, new business inquiries, outstanding quotations, reminders and tasks, orders waiting for production, deadlines, payments, unclassified expenses, integration failures. Empty groups are named in one line.
@@ -12,6 +12,9 @@
 
 ### Test results
 - `npm test`: 76 pass, 0 fail. Every group and record link clicked through on invented data at 1440 px; layout checked at 375 px. Unclassified expenses and integration failures were empty there, so their links were not clicked.
+
+### Deployment status
+Deployed after a backup. Built against a copy of production data: 141 replies awaited, 87 business inquiries, 339 unclassified expenses; other groups empty.
 
 ## Operational upgrade, phase 2: Parduotuvės and monitoring (2026-12-28) — deployed 2026-12-28
 
