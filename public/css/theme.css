@@ -665,3 +665,41 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .cat-listing .gm-stage { width: 100%; font-size: 12.5px; }
 @container (max-width: 1100px) { .cat-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 640px) { .cat-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── Kainodara ──────────────────────────────────────────────────────────── */
+.kn-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.kn-tabs button { min-height: 40px; padding: 0 14px; background: transparent; color: var(--mb-text-2); border: 1px solid var(--mb-line); border-radius: 99px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.kn-tabs button[aria-selected="true"] { background: var(--mb-raise); border-color: var(--mb-lime); color: var(--mb-text); }
+#kn-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.kn-price { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.kn-calc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.kn-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); }
+.kn-card h4 { margin: 6px 0 0; font-size: 13px; }
+.kn-card .gm-field input, .kn-card .gm-field select, .kn-card .gm-field textarea, .kn-card .gm-control { background: var(--mb-raise); }
+.kn-card .gm-note { background: var(--mb-raise); }
+.kn-card > .gm-btn { align-self: flex-start; }
+.kn-moss { display: flex; align-items: center; gap: 8px; }
+.kn-moss select { flex: 1; min-width: 0; }
+.kn-moss input { width: 84px; }
+.kn-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13.5px; color: var(--mb-text-2); border-bottom: 1px solid var(--mb-line); text-decoration: none; }
+.kn-row strong { color: var(--mb-text); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kn-row.total strong { font-weight: 700; font-size: 15px; }
+.kn-scenarios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.kn-scenario { display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--mb-raise); color: var(--mb-text); border: 1px solid var(--mb-line); border-radius: var(--mb-r-s); font: inherit; cursor: pointer; min-width: 0; }
+.kn-scenario span, .kn-scenario small { font-size: 11.5px; color: var(--mb-text-3); }
+.kn-line { display: grid; grid-template-columns: minmax(0, 1fr) 90px 150px 34px; gap: 8px; align-items: end; }
+.kn-totals { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 18px; font-size: 13.5px; color: var(--mb-text-2); }
+.kn-totals strong { color: var(--mb-text); font-size: 16px; }
+.kn-rate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.kn-check { display: flex; align-items: center; gap: 6px; min-height: 38px; font-size: 12.5px; color: var(--mb-text-2); }
+.kn-check input { width: 18px; height: 18px; accent-color: var(--mb-lime); }
+.gm a.gm-btn { text-decoration: none; }
+.gm .gm-btn:disabled { opacity: .45; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@container (max-width: 1000px) { .kn-calc { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 640px) {
+  .kn-scenarios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kn-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; }
+  .kn-line .kn-desc { grid-column: 1 / -1; }
+  .kn-rate { grid-template-columns: minmax(0, 1fr); }
+}

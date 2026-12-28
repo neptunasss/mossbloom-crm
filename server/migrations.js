@@ -199,6 +199,18 @@ const MIGRATIONS = [
       created_at TEXT DEFAULT (datetime('now'))
     );
   `)],
+
+  ['012_quotes', db => db.exec(`
+    CREATE TABLE quotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'draft',
+      version INTEGER NOT NULL DEFAULT 1, deal_id INTEGER, data TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE quote_versions (
+      quote_id INTEGER NOT NULL, version INTEGER NOT NULL, status TEXT, data TEXT NOT NULL,
+      saved_at TEXT DEFAULT (datetime('now')), PRIMARY KEY (quote_id, version)
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

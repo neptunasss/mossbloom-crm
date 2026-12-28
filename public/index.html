@@ -697,84 +697,14 @@
 
     <!-- ── Kainodara View ── -->
     <div class="view" id="view-calculator" hidden>
-      <div class="content-body">
-        <div class="kain-layout">
-
-          <!-- Inputs -->
-          <div class="kain-form">
-            <div class="kain-section">
-              <label class="kain-label">Parduotuvė</label>
-              <div class="toggle-group">
-                <button class="toggle-btn active kain-store-btn" data-store="LT" onclick="setKainStore('LT')">LT</button>
-                <button class="toggle-btn kain-store-btn" data-store="DK" onclick="setKainStore('DK')">DK</button>
-              </div>
-            </div>
-            <div class="kain-section">
-              <label class="kain-label">Režimas</label>
-              <div class="toggle-group">
-                <button class="toggle-btn active kain-mode-btn" data-mode="product" onclick="setKainMode('product')">Produktas</button>
-                <button class="toggle-btn kain-mode-btn" data-mode="custom" onclick="setKainMode('custom')">Pasirinktinis</button>
-              </div>
-            </div>
-
-            <!-- Standard product section -->
-            <div id="kain-product-section">
-              <div class="kain-section">
-                <label class="kain-label">Produktas</label>
-                <select id="kain-product" class="kain-select" onchange="kainRecalc()">
-                  <option value="">Kraunama…</option>
-                </select>
-              </div>
-              <div class="kain-section">
-                <label class="kain-label">Kiekis</label>
-                <input type="number" id="kain-qty" class="kain-input" value="1" min="1" max="999" oninput="kainRecalc()">
-              </div>
-              <div class="kain-section">
-                <label class="kain-label">Kaina (€, redaguojama)</label>
-                <input type="number" id="kain-custom-price" class="kain-input" placeholder="Katalogo kaina" step="0.01" oninput="kainRecalc()">
-              </div>
-              <button class="btn-primary" style="width:100%;margin-top:4px" onclick="kainAddToB2b()">Pridėti į B2B užsakymą</button>
-            </div>
-
-            <!-- Custom size section -->
-            <div id="kain-custom-section" hidden>
-              <div class="kain-section">
-                <label class="kain-label">Forma</label>
-                <div class="toggle-group">
-                  <button class="toggle-btn active" id="kain-shape-round" onclick="document.getElementById('kain-shape').value='round';kainCustomShapeChange()">Apvalus</button>
-                  <button class="toggle-btn" id="kain-shape-rect" onclick="document.getElementById('kain-shape').value='rect';kainCustomShapeChange()">Stačiakampis</button>
-                </div>
-                <input type="hidden" id="kain-shape" value="round">
-              </div>
-              <div id="kain-size-round" class="kain-section">
-                <label class="kain-label">Skersmuo (cm)</label>
-                <input type="number" id="kain-diam" class="kain-input" placeholder="pvz. 60" min="1">
-              </div>
-              <div id="kain-size-rect" class="kain-section" hidden>
-                <label class="kain-label">Plotis × Aukštis (cm)</label>
-                <div style="display:flex;gap:8px">
-                  <input type="number" id="kain-width" class="kain-input" placeholder="Plotis">
-                  <span style="align-self:center;color:var(--text-muted)">×</span>
-                  <input type="number" id="kain-height" class="kain-input" placeholder="Aukštis">
-                </div>
-              </div>
-              <div class="kain-section">
-                <label class="kain-label">Samanų tipas</label>
-                <select id="kain-moss-type" class="kain-select">
-                  <option value="kupstines">Kupstinės</option>
-                  <option value="mix">Mix</option>
-                </select>
-              </div>
-              <button class="btn-primary" style="width:100%;margin-top:4px" onclick="calcCustomSize()">Skaičiuoti</button>
-            </div>
-          </div>
-
-          <!-- Results -->
-          <div id="kain-results" class="kain-results">
-            <div style="text-align:center;color:var(--text-muted);padding:40px 0">Pasirinkite produktą</div>
-          </div>
-
+      <div class="gm">
+        <div class="kn-tabs" role="tablist" aria-label="Kainodara">
+          <button type="button" role="tab" data-tab="prices">Standartinės kainos</button>
+          <button type="button" role="tab" data-tab="calc">Skaičiuoklė</button>
+          <button type="button" role="tab" data-tab="quotes">Pasiūlymai</button>
+          <button type="button" role="tab" data-tab="settings">Savikainos</button>
         </div>
+        <div id="kn-content"><p class="gm-empty gm-empty-page">Kraunama…</p></div>
       </div>
     </div>
 
@@ -1709,6 +1639,7 @@
   </form>
 </dialog>
 <script src="/js/accounting.js"></script>
+<script src="/js/pricing-math.js"></script>
 <script src="/js/calculator.js"></script>
 <script src="/js/production.js"></script>
 <script src="/js/products.js"></script>

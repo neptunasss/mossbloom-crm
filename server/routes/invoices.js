@@ -4,6 +4,7 @@ const express = require('express');
 const router  = express.Router();
 const requireAuth = require('../middleware/auth');
 const db = require('../database');
+const seller = require('../services/seller');
 
 const LT_MONTHS_GEN = ['sausio','vasario','kovo','balandžio','gegužės','birželio',
   'liepos','rugpjūčio','rugsėjo','spalio','lapkričio','gruodžio'];
@@ -210,10 +211,10 @@ router.post('/', requireAuth, (req, res) => {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
   `).run(
     invNum, issueDate, dueDate,
-    seller_name || 'MB Sydzei', seller_code || '306918032', seller_vat || 'LT100017928619',
-    seller_address || 'Draugystės 1-takas 8, Raseiniai', seller_phone || '+3706 31 333 13',
-    seller_email || 'info@bloom.lt', seller_bank || 'Revolut', seller_iban || 'LT353250018909471506',
-    seller_signee || 'Simonas Jovaišas',
+    seller_name || seller.name, seller_code || seller.code, seller_vat || seller.vat,
+    seller_address || seller.address, seller_phone || seller.phone,
+    seller_email || seller.email, seller_bank || seller.bank, seller_iban || seller.iban,
+    seller_signee || seller.signee,
     buyer_name, buyer_code || '', buyer_vat || '', buyer_address || '',
     JSON.stringify(items), subtotal, vatAmount, total, order_id || '', store_id || ''
   );

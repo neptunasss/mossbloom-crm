@@ -180,14 +180,14 @@ function addInvoiceLine(name = '', price = '') {
   if (!document.getElementById('inv-products-list')) {
     const dl = document.createElement('datalist');
     dl.id = 'inv-products-list';
-    if (typeof productsData !== 'undefined') {
-      for (const p of productsData) {
+    document.body.appendChild(dl);
+    api('/api/products').then(({ products }) => {
+      for (const p of products || []) {
         const opt = document.createElement('option');
         opt.value = p.name;
         dl.appendChild(opt);
       }
-    }
-    document.body.appendChild(dl);
+    }).catch(() => {}); // suggestions only; the name can always be typed
   }
 }
 

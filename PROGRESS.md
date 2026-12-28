@@ -1,5 +1,23 @@
 # Progress
 
+## Operational upgrade, phase 2: Kainodara (2026-12-28) — not deployed
+
+### Completed
+- Standard prices: every standard product with each shop's current price (with and without VAT), cost and margin.
+- Custom work calculator: circle (diameter or radius), rectangle or free area; several moss types by coverage %; frame, labour and other costs; price by margin, markup or by hand; 40/50/60/70 % scenarios; VAT shown separately. One formula in public/js/pricing-math.js.
+- Material and work prices are set in one place and marked verified or not. A missing price gives no suggested price. The only starting values are the two moss prices from the old calculator, unverified.
+- Quotations with several lines, drafts, kept versions of anything already sent, and a printable page (print to PDF) in LT, EN, DE, FR, NL, DA, LV or SV without costs. Typed descriptions and notes are not translated.
+- A quotation creates no revenue or order. A button puts it into B2B sandoriai as "Pateikta kaina", once, unpaid.
+
+### Database changes
+- 012_quotes: quotes, quote_versions. Cost settings are one row in settings. A backup is taken first.
+
+### Test results
+- `npm test`: 59 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### Still to do
+- Real supplier prices for moss, frame, backing and work. Translations of the printed quotation have not been checked by native speakers.
+
 ## Operational upgrade, phase 2: Produktai (2026-12-28) — deployed 2026-12-28
 
 ### Completed
