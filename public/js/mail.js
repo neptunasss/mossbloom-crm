@@ -388,7 +388,7 @@ function createDealFromMail() {
   const c = t.contact;
   createFromMail('/api/deals', {
     customer_name: c.client?.company || c.name || c.email, customer_email: c.email, store_id: t.store_id,
-    description: t.messages[0].subject || 'Užklausa el. paštu', status: 'lead',
+    description: t.messages[0].subject || 'Užklausa el. paštu', thread_id: mail.threadId,
   }, 'B2B galimybė sukurta');
 }
 

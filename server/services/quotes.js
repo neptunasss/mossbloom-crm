@@ -5,6 +5,7 @@
 const db = require('../database');
 const math = require('../../public/js/pricing-math');
 const seller = require('./seller');
+const deals = require('./deals');
 
 const LANGUAGES = ['lt', 'en', 'de', 'fr', 'nl', 'da', 'lv', 'sv'];
 const STATUSES = ['draft', 'sent', 'accepted', 'rejected'];
@@ -108,27 +109,44 @@ const update = db.transaction((id, data) => {
   db.prepare("UPDATE quotes SET data = ?, version = ?, status = 'draft', updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(data), next, id);
 });
 
+const STAGE_FOR = { draft: 'preparing', sent: 'sent', accepted: 'accepted' };
+
 function setStatus(id, status) {
   if (!STATUSES.includes(status)) return false;
-  return db.prepare("UPDATE quotes SET status = ?, updated_at = datetime('now') WHERE id = ?").run(status, Number(id)).changes > 0;
+  const done = db.prepare("UPDATE quotes SET status = ?, updated_at = datetime('now') WHERE id = ?").run(status, Number(id)).changes > 0;
+  const q = done && get(id);
+  if (q?.deal_id && STAGE_FOR[status]) deals.advance(q.deal_id, STAGE_FOR[status]);
+  return done;
 }
 
-/** Create or refresh the pipeline entry. A deal already won or lost is left as it is. */
+/** A quotation started from an opportunity stays linked to it. */
+function link(id, dealId) {
+  if (!deals.row(dealId)) return;
+  db.prepare('UPDATE quotes SET deal_id = ? WHERE id = ?').run(Number(dealId), id);
+  deals.advance(Number(dealId), 'preparing');
+}
+
+/** Cost is known only when every line has one; a partial sum would overstate the contribution. */
+const costOf = q => (q.lines.every(l => l.unit_cost != null) ? round2(q.lines.reduce((n, l) => n + l.quantity * l.unit_cost, 0)) : null);
+
+/** Create or refresh the pipeline entry. A finished or lost one is left as it is. */
 const toDeal = db.transaction(id => {
   const q = get(id);
-  const description = `Pasiūlymas ${q.number}: ${q.lines.map(l => `${l.quantity} × ${l.description || describe(l.spec, 'lt')}`).join('; ')}`.slice(0, 1000);
-  const existing = q.deal_id && db.prepare('SELECT id, status FROM custom_deals WHERE id = ?').get(q.deal_id);
+  const money = { amount: q.gross, vat_rate: q.vat_rate };
+  if (costOf(q) != null) money.expected_cost = costOf(q);
+  const existing = q.deal_id && deals.row(q.deal_id);
   if (existing) {
-    if (!['won', 'lost'].includes(existing.status)) {
-      db.prepare("UPDATE custom_deals SET customer_name = ?, customer_email = ?, description = ?, amount = ?, updated_at = datetime('now') WHERE id = ?")
-        .run(q.customer_name, q.customer_email, description, q.gross, existing.id);
+    if (!['done', 'lost'].includes(existing.stage)) {
+      deals.save(existing.id, money);
+      deals.advance(existing.id, STAGE_FOR[q.status] || 'preparing');
     }
     return existing.id;
   }
-  const dealId = db.prepare(`INSERT INTO custom_deals (customer_name, customer_email, store_id, description, amount, currency, status, deal_date)
-    VALUES (?, ?, 'custom', ?, ?, 'EUR', 'quoted', date('now'))`).run(q.customer_name, q.customer_email, description, q.gross).lastInsertRowid;
-  db.prepare('UPDATE quotes SET deal_id = ? WHERE id = ?').run(dealId, q.id);
-  return dealId;
+  const description = `Pasiūlymas ${q.number}: ${q.lines.map(l => `${l.quantity} × ${l.description || describe(l.spec, 'lt')}`).join('; ')}`.slice(0, 1000);
+  const { deal, error } = deals.save(null, { ...money, customer_name: q.customer_name, customer_email: q.customer_email, description, stage: STAGE_FOR[q.status] || 'preparing' });
+  if (error) throw new Error(error);
+  db.prepare('UPDATE quotes SET deal_id = ? WHERE id = ?').run(deal.id, q.id);
+  return deal.id;
 });
 
 // ── the printed quotation, in the customer's language ────────────────────────
@@ -190,4 +208,4 @@ ${q.notes ? `<strong>${notes}</strong><div class="notes">${esc(q.notes)}</div>` 
 </body></html>`;
 }
 
-module.exports = { LANGUAGES, settings, saveSettings, read, totals, get, list, versions, version, create, update, setStatus, toDeal, describe, html };
+module.exports = { LANGUAGES, settings, saveSettings, read, totals, get, list, versions, version, create, update, setStatus, link, toDeal, describe, html };

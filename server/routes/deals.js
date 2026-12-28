@@ -2,115 +2,44 @@ const express = require('express');
 const router  = express.Router();
 const requireAuth = require('../middleware/auth');
 const db = require('../database');
+const fx = require('../services/fx');
+const deals = require('../services/deals');
 
-const VALID_STATUSES = ['lead', 'quoted', 'negotiating', 'won', 'lost'];
+router.use(requireAuth);
 
-// List deals
-router.get('/', requireAuth, (req, res) => {
-  const { status, search, limit = 300, offset = 0 } = req.query;
-
-  let query = 'SELECT * FROM custom_deals WHERE 1=1';
-  const params = [];
-
-  if (status && status !== 'all') {
-    query += ' AND status = ?';
-    params.push(status);
-  }
-  if (search) {
-    query += ' AND (customer_name LIKE ? OR customer_email LIKE ? OR description LIKE ? OR product LIKE ?)';
-    const s = `%${search}%`;
-    params.push(s, s, s, s);
-  }
-
-  query += ' ORDER BY deal_date DESC, created_at DESC LIMIT ? OFFSET ?';
-  params.push(Number(limit), Number(offset));
-
-  const deals = db.prepare(query).all(...params);
-  const { cnt: total } = db.prepare('SELECT COUNT(*) as cnt FROM custom_deals').get();
-
-  res.json({ deals, total });
+router.get('/', async (req, res) => {
+  const rate = await fx.getDkkPerEur();
+  res.json(deals.list((n, currency) => fx.toEur(n, currency, rate, deals.today())));
 });
 
-// Create deal
-router.post('/', requireAuth, (req, res) => {
-  const {
-    customer_name, customer_email, customer_phone,
-    store_id, description, product, size, amount, currency,
-    status, payment_method, notes, deal_date,
-  } = req.body;
-
-  if (!customer_name || !description) {
-    return res.status(400).json({ error: 'Customer name and description are required' });
-  }
-
-  const safeStatus = VALID_STATUSES.includes(status) ? status : 'lead';
-
-  const result = db.prepare(`
-    INSERT INTO custom_deals
-      (customer_name, customer_email, customer_phone, store_id, description, product, size,
-       amount, currency, status, payment_method, notes, deal_date)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    customer_name, customer_email || '', customer_phone || '',
-    store_id || 'custom', description, product || '', size || '',
-    parseFloat(amount) || 0, currency || 'EUR',
-    safeStatus, payment_method || 'bank_transfer',
-    notes || '', deal_date || new Date().toISOString().slice(0, 10)
-  );
-
-  const deal = db.prepare('SELECT * FROM custom_deals WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json({ deal });
+router.get('/:id', (req, res) => {
+  const d = deals.detail(req.params.id);
+  if (!d) return res.status(404).json({ error: 'Nerasta' });
+  res.json(d);
 });
 
-// Update deal (includes quick status patch)
-router.put('/:id', requireAuth, (req, res) => {
-  const id = parseInt(req.params.id);
-  const existing = db.prepare('SELECT id FROM custom_deals WHERE id = ?').get(id);
-  if (!existing) return res.status(404).json({ error: 'Deal not found' });
+const answer = (res, result, code = 200) => (result.error ? res.status(400).json({ error: result.error }) : res.status(code).json(result));
 
-  const {
-    customer_name, customer_email, customer_phone,
-    store_id, description, product, size, amount, currency,
-    status, payment_method, notes, deal_date,
-  } = req.body;
+router.post('/', (req, res) => answer(res, deals.save(null, req.body || {}), 201));
 
-  const safeStatus = VALID_STATUSES.includes(status) ? status : 'lead';
-
-  db.prepare(`
-    UPDATE custom_deals SET
-      customer_name = ?, customer_email = ?, customer_phone = ?,
-      store_id = ?, description = ?, product = ?, size = ?, amount = ?, currency = ?,
-      status = ?, payment_method = ?, notes = ?, deal_date = ?,
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(
-    customer_name, customer_email || '', customer_phone || '',
-    store_id || 'custom', description, product || '', size || '',
-    parseFloat(amount) || 0, currency || 'EUR',
-    safeStatus, payment_method || 'bank_transfer',
-    notes || '', deal_date || '',
-    id
-  );
-
-  res.json({ deal: db.prepare('SELECT * FROM custom_deals WHERE id = ?').get(id) });
+router.patch('/:id', (req, res) => {
+  if (!deals.row(req.params.id)) return res.status(404).json({ error: 'Nerasta' });
+  answer(res, deals.save(Number(req.params.id), req.body || {}));
 });
 
-// Quick status patch (from pipeline drag-drop)
-router.patch('/:id/status', requireAuth, (req, res) => {
-  const id = parseInt(req.params.id);
-  const { status } = req.body;
-  if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
-
-  db.prepare("UPDATE custom_deals SET status = ?, updated_at = datetime('now') WHERE id = ?").run(status, id);
-  res.json({ success: true });
+router.post('/:id/note', (req, res) => {
+  const body = String(req.body?.text || '').trim().slice(0, 2000);
+  if (!deals.row(req.params.id) || !body) return res.status(400).json({ error: 'Įrašykite pastabą' });
+  deals.event(Number(req.params.id), 'note', body);
+  res.status(201).json({ success: true });
 });
+
+router.post('/:id/production', (req, res) => answer(res, deals.toProduction(req.params.id)));
 
 // Delete deal
-router.delete('/:id', requireAuth, (req, res) => {
+router.delete('/:id', (req, res) => {
   const id = parseInt(req.params.id);
-  if (!db.prepare('SELECT id FROM custom_deals WHERE id = ?').get(id)) {
-    return res.status(404).json({ error: 'Deal not found' });
-  }
+  if (!deals.row(id)) return res.status(404).json({ error: 'Nerasta' });
   // Also delete any attached files
   const files = db.prepare('SELECT filename FROM order_files WHERE deal_id = ?').all(id);
   const path = require('path');
@@ -121,8 +50,14 @@ router.delete('/:id', requireAuth, (req, res) => {
     const fp = path.join(dir, f.filename);
     if (fs.existsSync(fp)) fs.unlinkSync(fp);
   }
-  db.prepare('DELETE FROM order_files WHERE deal_id = ?').run(id);
-  db.prepare('DELETE FROM custom_deals WHERE id = ?').run(id);
+  db.transaction(() => {
+    db.prepare('DELETE FROM order_files WHERE deal_id = ?').run(id);
+    db.prepare("UPDATE production_queue SET stage = 'atsaukta' WHERE store_id = 'b2b' AND order_id = ?").run(`deal-${id}`);
+    db.prepare("UPDATE todos SET status = 'completed', completed_at = datetime('now') WHERE deal_id = ? AND category = 'B2B sekimas' AND status = 'pending'").run(id);
+    db.prepare('DELETE FROM deal_events WHERE deal_id = ?').run(id);
+    db.prepare('UPDATE quotes SET deal_id = NULL WHERE deal_id = ?').run(id);
+    db.prepare('DELETE FROM custom_deals WHERE id = ?').run(id);
+  })();
   res.json({ success: true });
 });
 

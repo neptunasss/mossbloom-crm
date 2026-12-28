@@ -1,5 +1,28 @@
 # Progress
 
+## Operational upgrade, phase 2: B2B (2026-12-28) — not deployed
+
+### Completed
+- 13 stages from new enquiry to finished or lost, shown as groups; payment and Gamyba status are kept separately and shown on each card.
+- Opportunity panel: contact, company, project, dimensions, requirements, original enquiry, amounts, expected cost and contribution, deposit, money received, follow-up date, linked quotations, emails, files, tasks and history.
+- A follow-up date is one task, so task reminders apply. Lost needs a reason.
+- Quotation from an opportunity stays linked; sending or accepting it moves the stage forward.
+- "Perduoti į gamybą" makes one Gamyba card after acceptance, and no order or money record.
+- An email turned into an opportunity keeps its thread and text.
+
+### Revenue rule
+- Only "Užbaigta" with the full amount received counts as won. Existing won deals were set to finished and paid, so past figures do not change.
+- Deposits are not counted as income here; the Google Sheet remains the record of money received.
+
+### Database changes
+- 014_b2b_workspace: new columns on custom_deals, deal_events. A backup is taken first.
+
+### Test results
+- `npm test`: 68 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### Still to do
+- Orders coming from the sheet stay in Užsakymai and are not turned into opportunities. Follow-up reminders reach Telegram only if task reminders are switched on.
+
 ## Operational upgrade, phase 2: Apskaita (2026-12-28) — deployed 2026-12-28
 
 ### Completed

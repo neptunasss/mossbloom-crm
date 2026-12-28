@@ -218,6 +218,30 @@ const MIGRATIONS = [
       created_at TEXT DEFAULT (datetime('now')), undone_at TEXT
     );
   `)],
+
+  // the sales stage and project details; status stays for the revenue rules
+  ['014_b2b_workspace', db => db.exec(`
+    ALTER TABLE custom_deals ADD COLUMN stage TEXT NOT NULL DEFAULT 'new';
+    ALTER TABLE custom_deals ADD COLUMN company TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN inquiry TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN requirements TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN dimensions TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN follow_up TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN lost_reason TEXT DEFAULT '';
+    ALTER TABLE custom_deals ADD COLUMN deposit_amount REAL NOT NULL DEFAULT 0;
+    ALTER TABLE custom_deals ADD COLUMN paid_amount REAL NOT NULL DEFAULT 0;
+    ALTER TABLE custom_deals ADD COLUMN expected_cost REAL;
+    ALTER TABLE custom_deals ADD COLUMN vat_rate REAL NOT NULL DEFAULT 21;
+    ALTER TABLE custom_deals ADD COLUMN thread_id INTEGER;
+    UPDATE custom_deals SET stage = CASE status WHEN 'quoted' THEN 'sent' WHEN 'negotiating' THEN 'negotiating'
+      WHEN 'won' THEN 'done' WHEN 'lost' THEN 'lost' ELSE 'new' END;
+    UPDATE custom_deals SET paid_amount = amount WHERE status = 'won';
+    CREATE TABLE deal_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX idx_deal_events ON deal_events(deal_id);
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

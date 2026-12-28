@@ -1,361 +1,260 @@
 'use strict';
 
-let dealsEditingId   = null;
-let dealsCurrentView = 'pipeline';
-let dealsCurrentData = [];
+// B2B workspace: opportunities by sales stage, with payment and production shown beside it.
+(() => {
+  const PRODUCTION = { gauta: 'Gauta', laukia: 'Laukia gamybos', gaminama: 'Gaminama', paruosta: 'Paruošta', issista: 'Išsiųsta', pristatyta: 'Pristatyta', atsaukta: 'Atšaukta' };
+  const PAYMENT = { none: 'Neapmokėta', deposit: 'Gautas avansas', paid: 'Apmokėta' };
+  const QUOTE = { draft: 'Juodraštis', sent: 'Išsiųstas', accepted: 'Priimtas', rejected: 'Atmestas' };
+  const LOST = ['Kaina per didelė', 'Netiko terminai', 'Pasirinko kitą tiekėją', 'Nebeatsako', 'Projektas atšauktas'];
+  const CAN_PRODUCE = ['accepted', 'deposit', 'production', 'delivered', 'final_payment', 'done'];
 
-const PIPELINE_COLS = [
-  { id: 'lead',        label: 'Užklausa',        color: '#6b7280' },
-  { id: 'quoted',      label: 'Pateikta kaina',      color: '#2563eb' },
-  { id: 'negotiating', label: 'Derybos', color: '#d97706' },
-  { id: 'won',         label: 'Laimėta',         color: '#16a34a' },
-  { id: 'lost',        label: 'Prarasta',        color: '#dc2626' },
-];
+  const state = { data: null, filter: 'open', search: '', open: null };
+  let opener = null;
 
-const DEAL_STATUS_STYLE = {
-  lead:        { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' },
-  quoted:      { bg: 'rgba(43,179,204,.18)', text: '#7fd8ea' },
-  negotiating: { bg: 'rgba(224,160,48,.18)', text: '#ffcf6e' },
-  won:         { bg: 'rgba(181, 231, 132,.15)', text: '#B5E784' },
-  lost:        { bg: 'rgba(242,118,111,.18)', text: '#ff9d97' },
-};
+  const $ = id => document.getElementById(id);
+  const money = (n, currency = 'EUR') => (n == null ? '—' : new Intl.NumberFormat('lt-LT', { style: 'currency', currency }).format(n));
+  const option = (v, label, current) => `<option value="${esc(v)}"${String(v) === String(current) ? ' selected' : ''}>${esc(label)}</option>`;
+  const icons = () => window.lucide && lucide.createIcons();
+  const today = () => new Date().toLocaleDateString('sv-SE');
+  const stageLabel = id => state.data.stages.find(s => s.id === id)?.label || id;
+  const isOpen = d => !['done', 'lost'].includes(d.stage);
+  const field = (name, label, value, extra = '', wide = false) => `<label class="gm-field${wide ? ' wide' : ''}"><span>${label}</span><input name="${name}" value="${esc(value ?? '')}" ${extra}></label>`;
+  const area = (name, label, value) => `<label class="gm-field wide"><span>${label}</span><textarea name="${name}" rows="3">${esc(value || '')}</textarea></label>`;
+  const num = 'type="number" min="0" step="0.01" inputmode="decimal"';
 
-const PAYMENT_LABELS = {
-  bank_transfer: 'Bank transfer',
-  cash:          'Cash',
-  invoice:       'Invoice',
-  crypto:        'Crypto',
-  other:         'Other',
-};
-
-const STORE_LABELS = {
-  ...Object.fromEntries(window.STORE_LIST.map(s => [s.id, { label: s.label, color: s.color }])),
-  custom:       { label: '—',  color: '#888' },
-};
-
-// ── Load & render ─────────────────────────────────────────────────────────────
-
-async function loadDeals() {
-  document.getElementById('deals-loading').hidden = false;
-
-  try {
-    const search = document.getElementById('deals-search-input').value.trim();
-    const p = new URLSearchParams({ limit: 300 });
-    if (search) p.set('search', search);
-
-    const { deals } = await api(`/api/deals?${p}`);
-    dealsCurrentData = deals;
-
-    renderDeals(deals);
-    renderAccountingWidget(deals);
-
-    document.getElementById('header-count').textContent =
-      `${deals.length} sandori${deals.length !== 1 ? 'ų' : 's'}`;
-  } catch (err) {
-    toast('Failed to load deals: ' + err.message, 'error');
-  } finally {
-    document.getElementById('deals-loading').hidden = true;
-  }
-}
-
-function renderDeals(deals) {
-  if (dealsCurrentView === 'pipeline') {
-    renderPipeline(deals);
-    document.getElementById('deals-pipeline-wrap').hidden = false;
-    document.getElementById('deals-table-wrap').hidden    = true;
-    const empty = document.getElementById('deals-empty');
-    if (empty) empty.hidden = true;
-  } else {
-    renderDealTable(deals);
-    document.getElementById('deals-pipeline-wrap').hidden = true;
-    document.getElementById('deals-table-wrap').hidden    = false;
-  }
-}
-
-// ── Accounting widget ─────────────────────────────────────────────────────────
-
-function renderAccountingWidget(deals) {
-  const now       = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const thisYear  = String(now.getFullYear());
-
-  const wonDeals    = deals.filter(d => d.status === 'won');
-  const totalsMonth = {};
-  const totalsYear  = {};
-
-  for (const d of wonDeals) {
-    const date = d.deal_date || '';
-    const cur  = d.currency  || 'EUR';
-    const amt  = parseFloat(d.amount) || 0;
-    if (date.startsWith(thisMonth)) totalsMonth[cur] = (totalsMonth[cur] || 0) + amt;
-    if (date.startsWith(thisYear))  totalsYear[cur]  = (totalsYear[cur]  || 0) + amt;
-  }
-
-  const fmt = obj =>
-    Object.entries(obj).map(([cur, amt]) => fmtTotal(amt, cur)).join(' + ') || '—';
-
-  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const widget = document.getElementById('deals-accounting');
-  widget.innerHTML = `
-    <div class="accounting-item">
-      <div class="accounting-val">${fmt(totalsMonth)}</div>
-      <div class="accounting-lbl">Laimėta šį mėnesį (${MONTHS[now.getMonth()]})</div>
-    </div>
-    <div class="accounting-sep"></div>
-    <div class="accounting-item">
-      <div class="accounting-val">${fmt(totalsYear)}</div>
-      <div class="accounting-lbl">Laimėta šiais metais (${thisYear})</div>
-    </div>
-    <div class="accounting-sep"></div>
-    <div class="accounting-item">
-      <div class="accounting-val">${wonDeals.length}</div>
-      <div class="accounting-lbl">Laimėtų sandorių</div>
-    </div>
-  `;
-  widget.hidden = false;
-}
-
-// ── Pipeline view ─────────────────────────────────────────────────────────────
-
-function renderPipeline(deals) {
-  PIPELINE_COLS.forEach(col => {
-    const container = document.getElementById(`col-${col.id}`);
-    const countEl   = document.getElementById(`col-${col.id}-count`);
-    const colDeals  = deals.filter(d => d.status === col.id);
-
-    if (countEl) countEl.textContent = colDeals.length;
-    if (!container) return;
-
-    if (!colDeals.length) {
-      container.innerHTML = '<div class="pipeline-empty-col">Nutempkite čia</div>';
-      return;
+  async function load() {
+    try {
+      state.data = await api('/api/deals');
+      render();
+    } catch (err) {
+      $('b2-content').innerHTML = `<p class="gm-empty gm-empty-page">Nepavyko įkelti: ${esc(err.message)} <button type="button" class="gm-btn" data-action="reload">Bandyti dar kartą</button></p>`;
     }
+  }
 
-    container.innerHTML = colDeals.map(d => {
-      const amount = d.amount ? fmtTotal(d.amount, d.currency) : '';
-      const date   = d.deal_date ? fmtDate(d.deal_date) : '';
-      return `<div class="deal-card" draggable="true" data-id="${d.id}" data-status="${d.status}"
-                   ondragstart="onCardDragStart(event)"
-                   ondragend="onCardDragEnd(event)">
-        <div class="deal-card-top" onclick="editDeal(${d.id})">
-          <div class="deal-card-name">${esc(d.customer_name)}</div>
-          ${d.description ? `<div class="deal-card-desc">${esc(d.description)}</div>` : ''}
-          <div class="deal-card-meta">
-            ${amount ? `<span class="deal-card-amount">${amount}</span>` : ''}
-            ${date   ? `<span class="deal-card-date">${date}</span>`   : ''}
-          </div>
+  const FILTERS = {
+    open: ['Visi aktyvūs', isOpen],
+    follow: ['Reikia susisiekti šiandien ar vėluoja', d => isOpen(d) && d.follow_up && d.follow_up <= today()],
+    awaiting: ['Laukia atsakymo į pasiūlymą', d => ['sent', 'followup'].includes(d.stage)],
+    owing: ['Laukiama pinigų', d => ['accepted', 'deposit', 'production', 'delivered', 'final_payment'].includes(d.stage) && d.balance > 0],
+    all: ['Visi', () => true],
+  };
+  const matches = d => (FILTERS[state.filter]?.[1] || (x => x.stage === state.filter))(d)
+    && (!state.search || [d.customer_name, d.company, d.customer_email, d.description].join(' ').toLowerCase().includes(state.search));
+
+  function cardHtml(d) {
+    const late = isOpen(d) && d.follow_up && d.follow_up <= today();
+    return `<article class="b2-card">
+      <button type="button" class="b2-open" data-open="${d.id}">
+        <strong>${esc(d.company || d.customer_name)}</strong>
+        <span>${esc(d.description || '')}</span>
+      </button>
+      <div class="b2-money"><strong>${money(d.amount, d.currency || 'EUR')}</strong>${d.balance > 0 && d.payment !== 'none' ? `<span>liko ${money(d.balance, d.currency || 'EUR')}</span>` : ''}</div>
+      <div class="gm-chips">
+        <span class="gm-chip ${d.payment === 'paid' ? 'good' : d.payment === 'deposit' ? 'warn' : ''}">${PAYMENT[d.payment]}</span>
+        ${d.production ? `<span class="gm-chip">Gamyba: ${PRODUCTION[d.production.stage] || d.production.stage}</span>` : ''}
+        ${d.follow_up && isOpen(d) ? `<span class="gm-chip ${late ? 'bad' : ''}">Susisiekti ${fmtDate(d.follow_up)}</span>` : ''}
+        ${d.stage === 'lost' && d.lost_reason ? `<span class="gm-chip">${esc(d.lost_reason)}</span>` : ''}
+      </div>
+      <select class="gm-stage" data-stage-of="${d.id}" aria-label="Etapas: ${esc(d.customer_name)}">${state.data.stages.map(s => option(s.id, s.label, d.stage)).join('')}</select>
+    </article>`;
+  }
+
+  function render() {
+    const { summary: s, stages, deals } = state.data;
+    const tile = (filter, label, value, note) => `<button type="button" class="ap-stat b2-tile" data-filter="${filter}" aria-pressed="${state.filter === filter}"><span>${label}</span><strong>${value}</strong><small>${note}</small></button>`;
+    const shown = deals.filter(matches);
+    const groups = stages.map(stage => ({ ...stage, list: shown.filter(d => d.stage === stage.id) })).filter(g => g.list.length);
+    const count = id => deals.filter(d => d.stage === id).length;
+    const lost = Object.entries(s.lost).sort((a, b) => b[1] - a[1]);
+    $('header-count').textContent = `${s.openCount} aktyvūs`;
+    $('b2-filter').innerHTML = Object.entries(FILTERS).map(([v, [l]]) => option(v, l, state.filter)).join('')
+      + `<optgroup label="Etapas">${stages.map(x => option(x.id, `${x.label} (${count(x.id)})`, state.filter)).join('')}</optgroup>`;
+    $('b2-content').innerHTML = `
+      <div class="ap-stats">
+        ${tile('open', 'Aktyvių užklausų vertė', money(s.pipelineEUR), `${s.openCount} vnt., su PVM`)}
+        <div class="ap-stat"><span>Numatomas indėlis</span><strong>${money(s.contributionEUR)}</strong><small>be PVM, atėmus savikainą${s.withoutCost ? ` · ${s.withoutCost} be savikainos` : ''}</small></div>
+        ${tile('awaiting', 'Laukia atsakymo', s.awaitingAnswer, 'išsiųsti pasiūlymai')}
+        ${tile('follow', 'Reikia susisiekti', s.followUpsDue, 'šiandien arba vėluoja')}
+        ${tile('owing', 'Laukiama pinigų', money(s.outstandingEUR), 'priimti, neapmokėti')}
+      </div>
+      ${state.filter === 'lost' && lost.length ? `<p class="gm-note">Priežastys: ${lost.map(([r, n]) => `${esc(r)} – ${n}`).join(' · ')}</p>` : ''}
+      ${groups.map(g => `<section class="b2-group"><h3>${g.label} <span class="gm-chip">${g.list.length}</span></h3><div class="b2-grid">${g.list.map(cardHtml).join('')}</div></section>`).join('')
+        || `<p class="gm-empty gm-empty-page">${deals.length ? 'Pagal šį filtrą nieko nėra.' : 'Užklausų dar nėra. Sukurkite naują arba paverskite laišką B2B galimybe.'}</p>`}`;
+    icons();
+  }
+
+  async function move(id, stage) {
+    const body = { stage };
+    if (stage === 'lost') {
+      const reason = prompt(`Kodėl prarasta?\n(pvz.: ${LOST.join(', ')})`);
+      if (!reason?.trim()) return render();
+      body.lost_reason = reason.trim();
+    }
+    try {
+      await api(`/api/deals/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    await load();
+  }
+
+  // ── detail panel ───────────────────────────────────────────────────────────
+  async function openDeal(id) {
+    try {
+      const detail = id ? await api(`/api/deals/${id}`) : { deal: { stage: 'new', currency: 'EUR', vat_rate: 21 }, events: [], threads: [], quotes: [], tasks: [] };
+      if ($('b2-drawer').hidden) opener = document.activeElement;
+      state.open = detail;
+      drawer();
+      if (id) loadFiles(id);
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  function close() {
+    $('b2-drawer').hidden = true;
+    state.open = null;
+    if (opener?.isConnected) opener.focus();
+  }
+
+  function drawer() {
+    const { deal: d, events, threads, quotes, tasks } = state.open;
+    const list = (items, none) => (items.length ? `<ul class="gm-files">${items.join('')}</ul>` : `<p class="gm-card-sub">${none}</p>`);
+    $('b2-drawer').innerHTML = `
+      <div class="gm-panel" role="dialog" aria-modal="true" aria-label="B2B užklausa">
+        <header><div><span class="gm-card-sub">${d.id ? `B2B-D${d.id} · ${stageLabel(d.stage)}` : 'Nauja užklausa'}</span><h2>${esc(d.company || d.customer_name || 'Naujas klientas')}</h2></div>
+          <button type="button" class="gm-move" data-action="close" aria-label="Uždaryti">${'<i data-lucide="x"></i>'}</button></header>
+        <div class="gm-panel-body">
+          <form id="b2-form" class="gm-grid">
+            ${field('customer_name', 'Kontaktinis asmuo', d.customer_name, 'required')}
+            ${field('company', 'Įmonė', d.company)}
+            ${field('customer_email', 'El. paštas', d.customer_email, 'type="email"')}
+            ${field('customer_phone', 'Telefonas', d.customer_phone)}
+            ${field('description', 'Projektas', d.description, 'required', true)}
+            <label class="gm-field"><span>Etapas</span><select name="stage">${state.data.stages.map(s => option(s.id, s.label, d.stage)).join('')}</select></label>
+            ${field('follow_up', 'Kada susisiekti', d.follow_up, 'type="date"')}
+            ${field('lost_reason', 'Praradimo priežastis (jei prarasta)', d.lost_reason, 'list="b2-lost"', true)}
+            <datalist id="b2-lost">${LOST.map(r => `<option value="${r}">`).join('')}</datalist>
+            ${field('dimensions', 'Matmenys', d.dimensions, '', true)}
+            ${area('requirements', 'Projekto reikalavimai', d.requirements)}
+            ${area('inquiry', 'Pradinė užklausa', d.inquiry)}
+            ${field('amount', 'Suma su PVM', d.amount, num)}
+            <label class="gm-field"><span>Valiuta</span><select name="currency">${['EUR', 'DKK', 'GBP'].map(c => option(c, c, d.currency || 'EUR')).join('')}</select></label>
+            ${field('vat_rate', 'PVM tarifas, %', d.vat_rate, num)}
+            ${field('expected_cost', 'Numatoma savikaina be PVM', d.expected_cost, num)}
+            ${field('deposit_amount', 'Prašomas avansas', d.deposit_amount, num)}
+            ${field('paid_amount', 'Gauta pinigų iš viso', d.paid_amount, num)}
+            ${area('notes', 'Vidinės pastabos', d.notes)}
+          </form>
+          ${d.id ? `
+          <p class="gm-note">Indėlis: ${money(d.contribution, d.currency)} · Liko gauti: ${money(d.balance, d.currency)} · ${PAYMENT[d.payment]}${d.production ? ` · Gamyba: ${PRODUCTION[d.production.stage] || d.production.stage}` : ''}</p>
+          <h4>Pasiūlymai</h4>
+          ${list(quotes.map(q => `<li><button type="button" class="gm-btn" data-quote="${q.id}">${esc(q.number)}${q.version > 1 ? ` v${q.version}` : ''}</button><span class="gm-chip">${QUOTE[q.status] || q.status}</span></li>`), 'Pasiūlymų dar nėra')}
+          <button type="button" class="gm-btn" data-action="quote">Kurti pasiūlymą Kainodaroje</button>
+          <h4>Laiškai</h4>
+          ${list(threads.map(t => `<li><button type="button" class="gm-btn b2-thread" data-thread="${t.thread_id}">${esc(t.subject || '(be temos)')}</button><span class="gm-card-sub">${esc((t.date || '').slice(0, 10))}</span></li>`), 'Susijusių laiškų nerasta')}
+          <h4>Failai ir vizualizacijos</h4>
+          <ul class="gm-files" id="b2-files"><li class="gm-card-sub">Kraunama…</li></ul>
+          <label class="gm-btn">Įkelti failą<input type="file" id="b2-upload" class="sr-only"></label>
+          <h4>Užduotys</h4>
+          ${list(tasks.map(t => `<li><span>${esc(t.title)}</span><span class="gm-card-sub">${t.status === 'pending' ? esc(t.due_date || '') : 'atlikta'}</span></li>`), 'Užduočių nėra')}
+          <button type="button" class="gm-btn" data-action="task">Nauja užduotis</button>
+          <h4>Istorija</h4>
+          <div class="gm-toolbar"><input id="b2-note" class="gm-control ap-wide" placeholder="Pastaba apie pokalbį ar susitarimą" aria-label="Nauja pastaba"><button type="button" class="gm-btn" data-action="note">Pridėti</button></div>
+          ${list(events.map(e => `<li><span class="gm-card-sub">${esc((e.created_at || '').slice(0, 16))}</span><span>${esc(e.body)}</span></li>`), 'Įrašų dar nėra')}` : ''}
         </div>
-        <div class="deal-card-actions">
-          <button class="btn-row-action" onclick="openFileModal(null,null,${d.id})" title="Files">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-          </button>
-          <button class="btn-row-action" title="Sukurti užduotį" data-title="${esc(d.customer_name)}" data-email="${esc(d.customer_email || '')}"
-            onclick="openTaskModal({ title: 'Susisiekti: ' + this.dataset.title, deal_id: ${d.id}, customer_email: this.dataset.email, store_id: 'b2b' })">+U</button>
-          <button class="btn-row-action btn-row-delete" onclick="deleteDeal(${d.id},'${esc(d.customer_name)}')" title="Delete">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
-          </button>
-        </div>
+        <footer>
+          ${d.id ? `<button type="button" class="gm-btn danger" data-action="delete">Ištrinti</button>` : ''}
+          ${d.id && CAN_PRODUCE.includes(d.stage) && !d.production ? '<button type="button" class="gm-btn" data-action="produce">Perduoti į gamybą</button>' : ''}
+          <button type="submit" form="b2-form" class="gm-btn primary">${d.id ? 'Išsaugoti' : 'Sukurti'}</button>
+        </footer>
       </div>`;
-    }).join('');
-  });
-}
-
-// ── Drag and drop ─────────────────────────────────────────────────────────────
-
-let dragId = null;
-
-function onCardDragStart(e) {
-  dragId = parseInt(e.currentTarget.dataset.id);
-  e.currentTarget.classList.add('dragging');
-  e.dataTransfer.effectAllowed = 'move';
-}
-
-function onCardDragEnd(e) {
-  e.currentTarget.classList.remove('dragging');
-  document.querySelectorAll('.pipeline-col').forEach(c => c.classList.remove('drag-over'));
-}
-
-function initDragDrop() {
-  document.querySelectorAll('.pipeline-col').forEach(col => {
-    col.addEventListener('dragover', e => {
-      e.preventDefault();
-      col.classList.add('drag-over');
-      e.dataTransfer.dropEffect = 'move';
-    });
-
-    col.addEventListener('dragleave', e => {
-      if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
-    });
-
-    col.addEventListener('drop', async e => {
-      e.preventDefault();
-      col.classList.remove('drag-over');
-      const newStatus = col.dataset.status;
-      if (!dragId || !newStatus) return;
-
-      const deal = dealsCurrentData.find(d => d.id === dragId);
-      if (deal && deal.status === newStatus) { dragId = null; return; }
-
-      try {
-        await api(`/api/deals/${dragId}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: newStatus }),
-        });
-        dragId = null;
-        await loadDeals();
-      } catch (err) {
-        toast('Status update failed: ' + err.message, 'error');
-        dragId = null;
-      }
-    });
-  });
-}
-
-// ── Table view ────────────────────────────────────────────────────────────────
-
-function renderDealTable(deals) {
-  const tbody = document.getElementById('deals-tbody');
-  const empty = document.getElementById('deals-empty');
-
-  if (!deals.length) {
-    tbody.innerHTML = '';
-    document.getElementById('deals-table-wrap').hidden = true;
-    if (empty) empty.hidden = false;
-    return;
-  }
-  if (empty) empty.hidden = true;
-
-  tbody.innerHTML = deals.map(d => {
-    const store  = STORE_LABELS[d.store_id] || STORE_LABELS.custom;
-    const status = DEAL_STATUS_STYLE[d.status] || { bg: 'rgba(163,182,171,.14)', text: '#b9cbc1' };
-    const pay    = PAYMENT_LABELS[d.payment_method] || d.payment_method || '—';
-    const date   = d.deal_date ? fmtDate(d.deal_date) : '—';
-    const amount = fmtTotal(d.amount, d.currency);
-
-    return `<tr>
-      <td>
-        <div class="deal-customer">
-          <span class="deal-name">${esc(d.customer_name)}</span>
-          ${d.customer_email ? `<span class="deal-email">${esc(d.customer_email)}</span>` : ''}
-        </div>
-      </td>
-      <td>${esc(d.description)}</td>
-      <td class="col-date">
-        <span class="store-badge" style="background:${store.color}1a;color:${store.color};border:1px solid ${store.color}40">
-          ${store.label}
-        </span>
-      </td>
-      <td class="col-date col-email">${date}</td>
-      <td>${esc(pay)}</td>
-      <td>
-        <span class="status-badge" style="background:${status.bg};color:${status.text}">${d.status}</span>
-      </td>
-      <td class="col-total text-right">${amount}</td>
-      <td class="col-actions">
-        <button class="btn-row-action" onclick="openFileModal(null,null,${d.id})" title="Files">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-        </button>
-        <button class="btn-row-action" onclick="editDeal(${d.id})" title="Edit">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        </button>
-        <button class="btn-row-action btn-row-delete" onclick="deleteDeal(${d.id},'${esc(d.customer_name)}')" title="Delete">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-        </button>
-      </td>
-    </tr>`;
-  }).join('');
-}
-
-// ── View toggle ───────────────────────────────────────────────────────────────
-
-function setDealsView(view) {
-  dealsCurrentView = view;
-  document.getElementById('deals-view-pipeline').classList.toggle('active', view === 'pipeline');
-  document.getElementById('deals-view-table').classList.toggle('active', view === 'table');
-  renderDeals(dealsCurrentData);
-}
-
-// ── Modal ─────────────────────────────────────────────────────────────────────
-
-function openDealModal(deal) {
-  deal = deal || null;
-  dealsEditingId = deal ? deal.id : null;
-  const form = document.getElementById('deal-form');
-  form.reset();
-
-  document.getElementById('deal-modal-title').textContent = deal ? 'Edit Deal' : 'New Deal';
-
-  if (deal) {
-    Object.entries(deal).forEach(function(entry) {
-      var k = entry[0], v = entry[1];
-      var el = form.elements[k];
-      if (el && v !== null && v !== undefined) el.value = v;
-    });
-  } else {
-    var today = new Date().toISOString().slice(0, 10);
-    form.elements['deal_date'].value = today;
+    $('b2-drawer').hidden = false;
+    icons();
   }
 
-  document.getElementById('deal-modal').hidden = false;
-}
-
-function closeDealModal() {
-  document.getElementById('deal-modal').hidden = true;
-  dealsEditingId = null;
-}
-
-async function saveDeal() {
-  const form = document.getElementById('deal-form');
-  if (!form.reportValidity()) return;
-
-  const data = Object.fromEntries(new FormData(form).entries());
-
-  try {
-    if (dealsEditingId) {
-      await api(`/api/deals/${dealsEditingId}`, { method: 'PUT', body: JSON.stringify(data) });
-      toast('Deal updated');
-    } else {
-      await api('/api/deals', { method: 'POST', body: JSON.stringify(data) });
-      toast('Deal saved');
+  async function loadFiles(id) {
+    try {
+      const { files } = await api(`/api/files?deal_id=${id}`);
+      if (state.open?.deal.id !== id) return;
+      $('b2-files').innerHTML = files.map(f => `<li><a href="/api/files/${f.id}" target="_blank" rel="noopener">${esc(f.original_name)}</a></li>`).join('') || '<li class="gm-card-sub">Failų nėra</li>';
+    } catch {
+      if ($('b2-files')) $('b2-files').innerHTML = '<li class="gm-card-sub">Failų įkelti nepavyko</li>';
     }
-    closeDealModal();
-    await loadDeals();
-  } catch (err) {
-    toast('Save failed: ' + err.message, 'error');
   }
-}
 
-async function editDeal(id) {
-  try {
-    const { deals } = await api('/api/deals?limit=300');
-    const deal = deals.find(d => d.id === id);
-    if (deal) openDealModal(deal);
-  } catch (err) {
-    toast('Could not load deal: ' + err.message, 'error');
+  async function upload(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('deal_id', state.open.deal.id);
+    form.append('file', file);
+    const res = await fetch('/api/files/upload', { method: 'POST', body: form }).catch(() => null);
+    input.value = '';
+    if (!res?.ok) return toast((await res?.json().catch(() => null))?.error || 'Nepavyko įkelti', 'error');
+    loadFiles(state.open.deal.id);
   }
-}
 
-async function deleteDeal(id, name) {
-  if (!confirm(`Delete deal for "${name}"? This cannot be undone.`)) return;
-  try {
-    await api(`/api/deals/${id}`, { method: 'DELETE' });
-    toast('Deal deleted');
-    await loadDeals();
-  } catch (err) {
-    toast('Delete failed: ' + err.message, 'error');
+  async function save(form) {
+    const id = state.open.deal.id;
+    const body = Object.fromEntries(new FormData(form));
+    try {
+      const { deal } = await api(id ? `/api/deals/${id}` : '/api/deals', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+      toast('Išsaugota');
+      await load();
+      await openDeal(deal.id);
+    } catch (err) { toast(err.message, 'error'); }
   }
-}
 
-// ── Init ──────────────────────────────────────────────────────────────────────
+  async function act(action) {
+    const d = state.open.deal;
+    try {
+      if (action === 'close') close();
+      else if (action === 'quote') { close(); window.kainQuoteFor(d); }
+      else if (action === 'task') openTaskModal({ title: `Susisiekti: ${d.customer_name}`, deal_id: d.id, customer_email: d.customer_email || '', store_id: 'b2b' });
+      else if (action === 'note') {
+        const text = $('b2-note').value.trim();
+        if (!text) return;
+        await api(`/api/deals/${d.id}/note`, { method: 'POST', body: JSON.stringify({ text }) });
+        await openDeal(d.id);
+      } else if (action === 'produce') {
+        await api(`/api/deals/${d.id}/production`, { method: 'POST' });
+        toast('Perduota į gamybą');
+        await load();
+        await openDeal(d.id);
+      } else if (action === 'delete') {
+        if (!confirm(`Ištrinti „${d.customer_name}“ su failais ir istorija? Atkurti nebus galima.${d.stage === 'done' ? ' Ši suma taip pat dings iš pajamų.' : ''}`)) return;
+        await api(`/api/deals/${d.id}`, { method: 'DELETE' });
+        close();
+        await load();
+      }
+    } catch (err) { toast(err.message, 'error'); }
+  }
 
-function initDeals() {
-  document.getElementById('new-deal-btn').addEventListener('click', () => openDealModal());
-
-  let dealsSearchTimer;
-  document.getElementById('deals-search-input').addEventListener('input', () => {
-    clearTimeout(dealsSearchTimer);
-    dealsSearchTimer = setTimeout(loadDeals, 280);
-  });
-
-  initDragDrop();
-}
+  window.initDeals = () => {
+    // the drawer sits outside the page's scroll area
+    document.body.append($('b2-drawer'));
+    $('new-deal-btn').addEventListener('click', () => openDeal(null));
+    $('b2-filter').addEventListener('change', e => { state.filter = e.target.value; render(); });
+    $('b2-search').addEventListener('input', e => { state.search = e.target.value.trim().toLowerCase(); if (state.data) render(); });
+    $('b2-content').addEventListener('click', e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.open) openDeal(Number(t.dataset.open));
+      else if (t.dataset.filter) { state.filter = state.filter === t.dataset.filter ? 'open' : t.dataset.filter; render(); }
+      else if (t.dataset.action === 'reload') load();
+    });
+    $('b2-content').addEventListener('change', e => { if (e.target.dataset.stageOf) move(Number(e.target.dataset.stageOf), e.target.value); });
+    const panel = $('b2-drawer');
+    panel.addEventListener('click', e => {
+      if (e.target === panel) return close();
+      const t = e.target.closest('button');
+      if (!t || t.type === 'submit') return;
+      if (t.dataset.quote) { close(); window.kainOpenQuote(Number(t.dataset.quote)); }
+      else if (t.dataset.thread) { close(); switchView('mail'); const thread = Number(t.dataset.thread); loadMailboxes().then(() => openThread(thread)); }
+      else if (t.dataset.action) act(t.dataset.action);
+    });
+    panel.addEventListener('change', e => { if (e.target.id === 'b2-upload') upload(e.target); });
+    panel.addEventListener('submit', e => { e.preventDefault(); save(e.target); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
+  };
+  window.loadDeals = load;
+})();

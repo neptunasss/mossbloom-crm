@@ -19,7 +19,9 @@ router.put('/settings', (req, res) => res.json({ settings: quotes.saveSettings(r
 router.post('/', (req, res) => {
   const { quote, error } = quotes.read(req.body);
   if (error) return res.status(400).json({ error });
-  res.status(201).json({ quote: quotes.get(quotes.create(quote)) });
+  const id = quotes.create(quote);
+  if (req.body.deal_id) quotes.link(id, req.body.deal_id);
+  res.status(201).json({ quote: quotes.get(id) });
 });
 
 router.get('/:id', (req, res) => {

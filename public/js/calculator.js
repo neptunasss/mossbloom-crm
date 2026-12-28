@@ -305,7 +305,7 @@
         try {
           await api(`/api/quotes/${state.quote.id}/deal`, { method: 'POST' });
           await openQuote(state.quote.id);
-          toast('Įrašyta į B2B sandorius (būsena „Pateikta kaina“)');
+          toast('Įrašyta į B2B sandorius');
         } catch (err) { toast(err.message, 'error'); }
       }
     });
@@ -335,6 +335,15 @@
       else if (e.target.id === 'kn-settings') saveSettings(e.target);
     });
   }
+
+  /** Start a quotation for a B2B opportunity. */
+  window.kainQuoteFor = deal => {
+    state.tab = 'quotes';
+    state.quote = { ...newQuote(), customer_name: deal.company || deal.customer_name, customer_email: deal.customer_email || '', deal_id: deal.id };
+    state.versions = [];
+    switchView('calculator');
+  };
+  window.kainOpenQuote = id => { state.tab = 'quotes'; switchView('calculator'); openQuote(id); };
 
   window.initCalculator = () => {
     if (!bound) bind();

@@ -54,7 +54,9 @@ test('a quotation moved to the pipeline is not revenue and is not duplicated', (
   const deal = quotes.toDeal(id);
   assert.equal(quotes.toDeal(id), deal);
   const row = db.prepare('SELECT status, amount FROM custom_deals WHERE id = ?').get(deal);
-  assert.deepEqual([row.status, row.amount], ['quoted', 242]);
+  assert.deepEqual([row.status, row.amount], ['lead', 242]);   // a draft quotation is still being prepared
+  quotes.setStatus(id, 'sent');
+  assert.equal(db.prepare('SELECT stage FROM custom_deals WHERE id = ?').get(deal).stage, 'sent');
   assert.equal(db.prepare('SELECT COUNT(*) c FROM custom_deals').get().c, 1);
   assert.equal(ledger.getRows(db, 7.46, '2000-01-01', '2100-01-01').filter(r => r.id === `deal-${deal}`).length, 0);
 });
