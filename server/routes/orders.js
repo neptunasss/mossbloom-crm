@@ -114,9 +114,9 @@ router.post('/b2b', requireAuth, (req, res) => {
     pqDue.setDate(pqDue.getDate() + 14);
     db.prepare(`
       INSERT OR IGNORE INTO production_queue
-        (order_id, store_id, order_number, product_name, country, country_flag, due_date, stage)
-      VALUES (?, 'b2b', ?, ?, '', 'B2B', ?, 'gauta')
-    `).run(String(orderResult.lastInsertRowid), `B2B-${orderResult.lastInsertRowid}`, desc, pqDue.toISOString().slice(0, 10));
+        (order_id, store_id, order_number, product_name, customer_name, country, country_flag, due_date, stage)
+      VALUES (?, 'b2b', ?, ?, ?, 'LT', 'B2B', ?, 'gauta')
+    `).run(String(orderResult.lastInsertRowid), `B2B-${orderResult.lastInsertRowid}`, desc, customer_name, pqDue.toISOString().slice(0, 10));
   } catch {}
 
   res.status(201).json({
@@ -370,7 +370,7 @@ router.delete('/:storeId/:orderId', requireAuth, (req, res) => {
       }
       // kept in the database as cancelled, never hard-deleted
       db.prepare("UPDATE b2b_orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").run(parseInt(orderId));
-      db.prepare("DELETE FROM production_queue WHERE store_id = 'b2b' AND order_id = ?").run(String(orderId));
+      db.prepare("UPDATE production_queue SET stage = 'atsaukta', updated_at = datetime('now') WHERE store_id = 'b2b' AND order_id = ?").run(String(orderId));
     } else {
       db.prepare('UPDATE orders_cache SET hidden = 1 WHERE store_id = ? AND order_id = ?')
         .run(storeId, parseInt(orderId));

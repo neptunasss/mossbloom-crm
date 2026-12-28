@@ -158,6 +158,26 @@ const MIGRATIONS = [
     );
     CREATE INDEX idx_notifications_status ON notifications(status);
   `)],
+
+  // workshop details on each card; delivery times come only from what the store recorded
+  ['010_production_workspace', db => db.exec(`
+    ALTER TABLE production_queue ADD COLUMN customer_name TEXT;
+    ALTER TABLE production_queue ADD COLUMN frame_color TEXT;
+    ALTER TABLE production_queue ADD COLUMN moss_type TEXT;
+    ALTER TABLE production_queue ADD COLUMN requirements TEXT;
+    ALTER TABLE production_queue ADD COLUMN assignee TEXT;
+    ALTER TABLE production_queue ADD COLUMN materials TEXT;
+    ALTER TABLE production_queue ADD COLUMN checklist TEXT;
+    ALTER TABLE production_queue ADD COLUMN packaging TEXT;
+    ALTER TABLE production_queue ADD COLUMN carrier TEXT;
+    ALTER TABLE production_queue ADD COLUMN tracking TEXT;
+    ALTER TABLE production_queue ADD COLUMN stage_changed_at TEXT;
+    ALTER TABLE order_files ADD COLUMN production_id INTEGER;
+    UPDATE production_queue SET delivered_at = (
+      SELECT json_extract(o.data, '$.date_completed') FROM orders_cache o
+      WHERE o.store_id = production_queue.store_id AND CAST(o.order_id AS TEXT) = production_queue.order_id)
+    WHERE stage = 'pristatyta' AND delivered_at IS NULL;
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

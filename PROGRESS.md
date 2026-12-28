@@ -1,6 +1,28 @@
 # Progress
 
-## Operational upgrade, phase 1 (2026-12-27) — committed, not deployed
+## Operational upgrade, phase 2: Gamyba (2026-12-28) — committed, not deployed
+
+### Completed
+- New Gamyba page: headline counts (waiting, being made, ready, late, orders to send, delivered per 7/30/90/365 days), six stages, search and filters, board and list views, move buttons and drag-and-drop, phone layout with stage tabs, card drawer, printable worksheet.
+- The board uses 6 columns when there is room, 3 on narrower screens, 1 on phones; it never scrolls sideways.
+- Cards show photo, customer, store, order number, size, frame colour, moss type, quantity, deadline, assignee, payment, checklist and attachments. Size, frame colour, customer and payment are read from the shop order; moss type only when the product name says it. Typed values win.
+- Delivered cards move to the archive after 14 days (changeable on the page). Nothing is deleted. A card with no recorded delivery date is archived by the date it was moved, and is not counted as delivered in any period.
+- Manual cards for custom and business work. Only manual cards can be deleted; a cancelled B2B order now sets its card aside instead of deleting it.
+- Dashboard no longer counts cancelled cards as active work.
+
+### Database changes
+- 010_production_workspace: workshop fields on production_queue, order_files.production_id, delivery dates filled from the shop's recorded completion time where known. A backup is taken before it runs.
+
+### Test results
+- `npm test`: 46 pass, 0 fail. Checked in the browser on invented data at 1440 and 375 px.
+
+### Not verified
+- The printed page itself (only its content and the print call were checked).
+
+### Next step
+- Produktai, then Kainodara.
+
+## Operational upgrade, phase 1 (2026-12-27) — deployed 2026-12-28
 
 ### Completed
 - **Data integrity:** production cards are keyed by store + order + line, all lines with quantity; cancelled/refunded/failed orders are set aside (`atsaukta`), not deleted or marked delivered. Currencies without a rate are left out and counted, never read as euros; past sales use ECB daily rates. A zero tax rate applied by the shop stays zero; orders with no tax lines are still estimated at 21%. Order list pages past 300. Store status distinguishes not connected / never synced / failing / stale.
@@ -16,7 +38,7 @@
 `npm test`: 42 pass. Sorting rules dry-run (read-only) on the real history: 445 warmup, about 57 solicitations/scams, no genuine inquiry seen among them. Inbox and notification pages checked in a local preview with invented data (1280/1440 px, inbox also 375 px).
 
 ### Deployment status
-Not pushed. Pushing to main deploys to Railway.
+Deployed to Railway on 2026-12-28. Backup taken first; migrations 007-009 applied; orders and mail synced for bloom.lt, dk, de, nl and fr; 1271 conversations sorted; no Telegram messages queued at the check. mossbloom.lv is not connected (its variables are missing in Railway).
 
 ### Known blockers / decisions
 - The production admin password is still the old built-in one: change it (account menu) right after deploy.

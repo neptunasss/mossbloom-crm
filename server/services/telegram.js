@@ -91,7 +91,7 @@ class TelegramService {
 
     db.prepare('UPDATE orders_cache SET producer_status = ? WHERE store_id = ? AND order_id = ?')
       .run(status, storeId, orderId);
-    const [to, from] = action === 'start' ? ['gaminama', "'gauta'"] : ['paruosta', "'gauta', 'gaminama'"];
+    const [to, from] = action === 'start' ? ['gaminama', "'gauta', 'laukia'"] : ['paruosta', "'gauta', 'laukia', 'gaminama'"];
     db.prepare(`UPDATE production_queue SET stage = ?, updated_at = datetime('now') WHERE store_id = ? AND order_id = ? AND stage IN (${from})`)
       .run(to, storeId, String(orderId));
 

@@ -45,13 +45,14 @@ const upload = multer({
 
 // List files for an order, deal, or accounting entry
 router.get('/', requireAuth, (req, res) => {
-  const { store_id, order_id, deal_id, accounting_id } = req.query;
+  const { store_id, order_id, deal_id, accounting_id, production_id } = req.query;
   let query = 'SELECT * FROM order_files WHERE 1=1';
   const params = [];
   if (store_id)     { query += ' AND store_id = ?';      params.push(store_id); }
   if (order_id)     { query += ' AND order_id = ?';      params.push(Number(order_id)); }
   if (deal_id)      { query += ' AND deal_id = ?';       params.push(Number(deal_id)); }
   if (accounting_id){ query += ' AND accounting_id = ?'; params.push(Number(accounting_id)); }
+  if (production_id){ query += ' AND production_id = ?'; params.push(Number(production_id)); }
   query += ' ORDER BY uploaded_at DESC';
   res.json({ files: db.prepare(query).all(...params) });
 });
@@ -63,16 +64,17 @@ router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
     fs.unlinkSync(req.file.path);
     return res.status(400).json({ error: 'Failo turinys neatitinka jo tipo' });
   }
-  const { store_id, order_id, deal_id, accounting_id } = req.body;
+  const { store_id, order_id, deal_id, accounting_id, production_id } = req.body;
 
   const result = db.prepare(`
-    INSERT INTO order_files (store_id, order_id, deal_id, accounting_id, filename, original_name, mime_type, file_size)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO order_files (store_id, order_id, deal_id, accounting_id, production_id, filename, original_name, mime_type, file_size)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     store_id       || null,
     order_id       ? Number(order_id)       : null,
     deal_id        ? Number(deal_id)        : null,
     accounting_id  ? Number(accounting_id)  : null,
+    production_id  ? Number(production_id)  : null,
     req.file.filename,
     req.file.originalname,
     TYPES[path.extname(req.file.filename)][0],

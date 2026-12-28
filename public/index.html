@@ -610,70 +610,39 @@
 
     <!-- ── Production View ── -->
     <div class="view" id="view-production" hidden>
-      <div class="prod-view">
+      <div class="gm">
+        <div class="gm-summary" id="gm-summary"></div>
 
-        <!-- Mobile stage tabs -->
-        <div class="prod-tabs" id="prod-tabs">
-          <button class="prod-tab active" data-stage="gauta">Gauta <span class="prod-tab-count" id="ptab-gauta">0</span></button>
-          <button class="prod-tab" data-stage="gaminama">Gaminama <span class="prod-tab-count" id="ptab-gaminama">0</span></button>
-          <button class="prod-tab" data-stage="paruosta">Paruošta <span class="prod-tab-count" id="ptab-paruosta">0</span></button>
-          <button class="prod-tab" data-stage="issista">Išsiųsta <span class="prod-tab-count" id="ptab-issista">0</span></button>
-          <button class="prod-tab" data-stage="pristatyta">Pristatyta <span class="prod-tab-count" id="ptab-pristatyta">0</span></button>
+        <div class="gm-toolbar">
+          <input type="search" id="gm-search" class="gm-control gm-search" placeholder="Ieškoti: numeris, klientas, produktas" aria-label="Ieškoti gamyboje">
+          <select id="gm-store" class="gm-control" aria-label="Parduotuvė">
+            <option value="">Visos parduotuvės</option>
+            <option value="bloom_lt">bloom.lt</option>
+            <option value="mossbloom_dk">mossbloom.dk</option>
+            <option value="mossbloom_de">mossbloom.de</option>
+            <option value="mossbloom_nl">mossbloom.nl</option>
+            <option value="mossbloom_fr">mossbloom.fr</option>
+            <option value="mossbloom_lv">mossbloom.lv</option>
+            <option value="b2b">B2B ir individualūs</option>
+          </select>
+          <select id="gm-assignee" class="gm-control" aria-label="Atsakingas"><option value="">Visi atsakingi</option></select>
+          <select id="gm-scope" class="gm-control" aria-label="Rodyti">
+            <option value="active">Vykdomi</option>
+            <option value="archive">Archyvas</option>
+            <option value="cancelled">Atšaukti ir grąžinti</option>
+          </select>
+          <div class="gm-segment" role="group" aria-label="Rodinys">
+            <button type="button" data-mode="board">Lenta</button>
+            <button type="button" data-mode="list">Sąrašas</button>
+          </div>
+          <label class="gm-archive">Į archyvą po <input type="number" id="gm-archive-days" class="gm-control" min="1" max="365"> d.</label>
+          <button type="button" class="gm-btn primary" data-action="new">Naujas darbas</button>
         </div>
 
-        <!-- Kanban board -->
-        <div class="prod-board" id="prod-board">
-
-          <div class="prod-col" data-stage="gauta"
-               ondragover="prodDragOver(event)" ondrop="prodDrop(event)">
-            <div class="prod-col-header">
-              <span class="prod-col-label"><i data-lucide="inbox"></i> Gauta</span>
-              <span class="prod-col-count" id="pcol-gauta">0</span>
-            </div>
-            <div class="prod-cards" id="prod-col-gauta"></div>
-          </div>
-
-          <div class="prod-col" data-stage="gaminama"
-               ondragover="prodDragOver(event)" ondrop="prodDrop(event)">
-            <div class="prod-col-header">
-              <span class="prod-col-label"><i data-lucide="hammer"></i> Gaminama</span>
-              <span class="prod-col-count" id="pcol-gaminama">0</span>
-            </div>
-            <div class="prod-cards" id="prod-col-gaminama"></div>
-          </div>
-
-          <div class="prod-col" data-stage="paruosta"
-               ondragover="prodDragOver(event)" ondrop="prodDrop(event)">
-            <div class="prod-col-header">
-              <span class="prod-col-label"><i data-lucide="check-circle"></i> Paruošta</span>
-              <span class="prod-col-count" id="pcol-paruosta">0</span>
-            </div>
-            <div class="prod-cards" id="prod-col-paruosta"></div>
-          </div>
-
-          <div class="prod-col" data-stage="issista"
-               ondragover="prodDragOver(event)" ondrop="prodDrop(event)">
-            <div class="prod-col-header">
-              <span class="prod-col-label"><i data-lucide="package"></i> Išsiųsta</span>
-              <span class="prod-col-count" id="pcol-issista">0</span>
-            </div>
-            <div class="prod-cards" id="prod-col-issista"></div>
-          </div>
-
-          <div class="prod-col" data-stage="pristatyta"
-               ondragover="prodDragOver(event)" ondrop="prodDrop(event)">
-            <div class="prod-col-header">
-              <span class="prod-col-label"><i data-lucide="flag"></i> Pristatyta</span>
-              <span class="prod-col-count" id="pcol-pristatyta">0</span>
-            </div>
-            <div class="prod-cards" id="prod-col-pristatyta"></div>
-          </div>
-
-        </div>
-
-        <div id="prod-loading" class="prod-loading" hidden><div class="prod-loading-bar"></div></div>
-
+        <div id="gm-content"></div>
       </div>
+      <div class="gm-drawer" id="gm-drawer" hidden></div>
+      <div class="gm-print" id="gm-print"></div>
     </div>
 
     <!-- ── Products View ── -->
@@ -1592,46 +1561,6 @@
     <div class="modal-footer">
       <button class="btn-secondary" onclick="closeSfModal()">Atšaukti</button>
       <button class="btn-primary" onclick="generateSf()">Generuoti SF →</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── Production card edit modal ── -->
-<div id="prod-edit-modal" class="modal-overlay" hidden>
-  <div class="modal" style="max-width:420px">
-    <div class="modal-header">
-      <h3>Redaguoti kortelę</h3>
-      <button class="btn-icon" onclick="closeProdEditModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>Produkto pavadinimas</label>
-        <input type="text" id="pe-name">
-      </div>
-      <div class="form-group">
-        <label>Pastabos</label>
-        <textarea id="pe-notes" rows="3"></textarea>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Terminas</label>
-          <input type="date" id="pe-due">
-        </div>
-        <div class="form-group">
-          <label>Etapas</label>
-          <select id="pe-stage">
-            <option value="gauta">Gauta</option>
-            <option value="gaminama">Gaminama</option>
-            <option value="paruosta">Paruošta</option>
-            <option value="issista">Išsiųsta</option>
-            <option value="pristatyta">Pristatyta</option>
-          </select>
-        </div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn-secondary" onclick="closeProdEditModal()">Atšaukti</button>
-      <button class="btn-primary" onclick="saveProdEdit()">Išsaugoti</button>
     </div>
   </div>
 </div>

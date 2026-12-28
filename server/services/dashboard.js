@@ -230,7 +230,7 @@ function operations(db, now, store) {
   const open = forStore(q(`SELECT store_id, CAST(order_id AS TEXT) AS order_id, customer_name, total, currency, status, date_created
     FROM orders_cache WHERE status IN ('processing','pending','on-hold') AND (hidden IS NULL OR hidden = 0) ORDER BY date_created DESC`));
   const queue = forStore(q('SELECT id, store_id, order_number, product_name, product_size, due_date, stage FROM production_queue ORDER BY due_date'));
-  const active = queue.filter(x => !['issista', 'pristatyta'].includes(x.stage));
+  const active = queue.filter(x => !['issista', 'pristatyta', 'atsaukta'].includes(x.stage));
 
   // A conversation waits for us when its newest message came from a person. Only people
   // we already know count as customers; the rest is mostly suppliers and marketing.
@@ -253,7 +253,7 @@ function operations(db, now, store) {
   return {
     open, emails, quotes, invoices, otherEmails: inbound.length - emails.length,
     production: {
-      waiting: active.filter(x => x.stage === 'gauta'),
+      waiting: active.filter(x => x.stage === 'gauta' || x.stage === 'laukia'),
       making: active.filter(x => x.stage === 'gaminama'),
       ready: active.filter(x => x.stage === 'paruosta'),
       upcoming: active.filter(x => x.due_date >= now && x.due_date <= soon),

@@ -70,7 +70,7 @@ function openItems(today) {
       AND (SELECT direction || answered FROM inbox_messages m WHERE m.thread_id = t.thread_id AND m.folder IN ('inbox','inbox2','sent') ORDER BY date DESC LIMIT 1) = 'in0'
       AND (SELECT MAX(date) FROM inbox_messages m WHERE m.thread_id = t.thread_id) >= ?`, addDays(today, -14))],
     ['Vėluojančios gamybos kortelės', one(`SELECT COUNT(*) c FROM production_queue WHERE ${UNFINISHED} AND due_date != '' AND due_date < ?`, today)],
-    ['Nepradėtos gamybos kortelės', one("SELECT COUNT(*) c FROM production_queue WHERE stage = 'gauta'")],
+    ['Nepradėtos gamybos kortelės', one("SELECT COUNT(*) c FROM production_queue WHERE stage IN ('gauta', 'laukia')")],
     ['Vėluojančios užduotys', one("SELECT COUNT(*) c FROM todos WHERE status = 'pending' AND due_date < ?", today)],
   ].filter(([, n]) => n > 0).map(([label, n]) => `• ${label}: <b>${n}</b>`);
 }
