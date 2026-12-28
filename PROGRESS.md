@@ -1,6 +1,6 @@
 # Progress
 
-## Operational upgrade, phase 2: Užsakymai, Užduotys, Klientai (2026-12-28) — not deployed
+## Operational upgrade, phase 2: Užsakymai, Užduotys, Klientai (2026-12-28) — deployed 2026-12-28
 
 ### Completed
 - Užsakymai: real pages of 50, date, payment, production and delivery filters, payment and Gamyba columns; phone layout.
@@ -18,6 +18,9 @@
 - Assignees are names, not user accounts; accounts and roles come with exit readiness.
 - Undoing a merge is manual (the removed record is stored).
 - Delivery status is known only for orders that have a Gamyba card.
+
+### Deployment status
+Deployed after a backup; migration 015 applied; integrity ok, existing row counts unchanged.
 
 ## Operational upgrade, phase 2: B2B (2026-12-28) — deployed 2026-12-28
 
