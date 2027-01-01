@@ -1,6 +1,6 @@
 # Progress
 
-## Fix: pages could not scroll (2027-01-01) — not deployed
+## Fix: pages could not scroll (2027-01-01) — deployed 2027-01-01
 
 - Apskaita, Gamyba, Produktai, Kainodara, B2B, Parduotuvės and Buhalterija were cut off at the bottom of the window (found on the live Buhalterija page). All pages now scroll; checked in the preview at 1280×500 and 375×600.
 - Unsent ticks, categories and notes in Buhalterija now survive a page reload.
