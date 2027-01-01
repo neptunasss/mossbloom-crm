@@ -5,6 +5,14 @@
   const $ = id => document.getElementById(id);
   let overview = null;
   let month = null;
+  // unsent choices survive a reload, in this browser only
+  const DRAFTS = 'bk-drafts';
+  const drafts = () => { try { return JSON.parse(localStorage.getItem(DRAFTS)) || {}; } catch { return {}; } };
+  function keep(row) {
+    const all = drafts();
+    all[row.dataset.tx] = { pick: row.querySelector('.bk-pick').checked, type: row.querySelector('.bk-type').value, note: row.querySelector('.bk-note').value };
+    try { localStorage.setItem(DRAFTS, JSON.stringify(all)); } catch {}
+  }
 
   const money = cents => (cents / 100).toLocaleString('lt-LT', { style: 'currency', currency: 'EUR' });
   const kpi = (label, value, note = '') => `<div class="bk-kpi"><span>${label}</span><strong>${value}</strong>${note ? `<small>${note}</small>` : ''}</div>`;
@@ -77,18 +85,20 @@
   function proposal() {
     const rows = month?.sheet ? month.transactions.filter(t => !t.sheet_row && t.currency === 'EUR') : [];
     if (!rows.length) return '';
+    const saved = drafts();
+    const draft = t => saved[t.id] || { pick: t.include, type: t.suggestion.type, note: t.suggestion.note };
     return `<h3>Įrašyti į lentelę</h3>
       <p class="gm-note">Pažymėtos eilutės bus pridėtos lapų apačioje. SF varnelė neliečiama. ${month.sheet.entered ? `Lentelėje šį mėnesį įrašyta iki ${month.sheet.entered}: ankstesnes operacijas pažymėkite tik įsitikinę, kad jų ten nėra.` : ''}</p>
       <table class="gm-table">
         <thead><tr><th>Įrašyti</th><th>Data</th><th>Lapas</th><th>Suma</th><th>Kita šalis</th><th>Kategorija</th><th>Pastaba</th></tr></thead>
         <tbody>${rows.map(t => `<tr data-tx="${t.id}">
-          <td data-label="Įrašyti"><input type="checkbox" class="bk-pick" aria-label="Įrašyti"${t.include ? ' checked' : ''}></td>
+          <td data-label="Įrašyti"><input type="checkbox" class="bk-pick" aria-label="Įrašyti"${draft(t).pick ? ' checked' : ''}></td>
           <td data-label="Data">${t.booked_date}</td>
           <td data-label="Lapas">${t.amount_cents > 0 ? 'PAJAMOS' : 'IŠLAIDOS'}</td>
           <td data-label="Suma">${money(Math.abs(t.amount_cents))}</td>
           <td data-label="Kita šalis">${esc(t.counterparty)}</td>
-          <td data-label="Kategorija"><select class="gm-control bk-type" aria-label="Kategorija">${options(month.sheet.categories[t.amount_cents > 0 ? 'income' : 'expenses'], t.suggestion.type)}</select></td>
-          <td data-label="Pastaba"><input class="gm-control bk-note" aria-label="Pastaba" value="${esc(t.suggestion.note)}"></td>
+          <td data-label="Kategorija"><select class="gm-control bk-type" aria-label="Kategorija">${options(month.sheet.categories[t.amount_cents > 0 ? 'income' : 'expenses'], draft(t).type)}</select></td>
+          <td data-label="Pastaba"><input class="gm-control bk-note" aria-label="Pastaba" value="${esc(draft(t).note)}"></td>
         </tr>`).join('')}</tbody>
       </table>
       <div class="gm-toolbar"><button type="button" class="gm-btn primary" id="bk-write">Įrašyti pažymėtas</button><span id="bk-count" class="gm-card-sub"></span></div>`;
@@ -111,6 +121,7 @@
     button.disabled = true;
     try {
       const done = await api('/api/bookkeeping/sheet', { method: 'POST', body: JSON.stringify({ rows }) });
+      localStorage.removeItem(DRAFTS);
       toast(`Įrašyta į lentelę: ${done.written}${done.already ? `, ${done.already} jau buvo` : ''}`);
       await loadMonth();
     } catch (err) { toast(err.message, 'error'); button.disabled = false; }
@@ -141,9 +152,13 @@
     $('bk-open').onchange = render;
     $('bk-content').onchange = e => {
       // choosing a category means the row is wanted
-      if (e.target.matches('.bk-type') && e.target.value) e.target.closest('tr').querySelector('.bk-pick').checked = true;
+      const row = e.target.closest('tr[data-tx]');
+      if (!row) return;
+      if (e.target.matches('.bk-type') && e.target.value) row.querySelector('.bk-pick').checked = true;
+      keep(row);
       count();
     };
+    $('bk-content').oninput = e => { if (e.target.matches('.bk-note')) keep(e.target.closest('tr')); };
     $('bk-content').onclick = e => { if (e.target.id === 'bk-write') write(e.target); };
     $('bk-form').onsubmit = async e => {
       e.preventDefault();

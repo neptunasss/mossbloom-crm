@@ -814,3 +814,8 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .bk-only { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; font-size: 13px; }
 .bk-only input { width: 18px; height: 18px; accent-color: var(--mb-lime); }
 .gm-note.bad { color: #ffb4a8; }
+
+/* a page taller than the window scrolls; without this the rest is cut off */
+.main-content > .view { overflow-y: auto; min-height: 0; }
+.main-content > .view > * { flex-shrink: 0; }
+.main-content > .view > .content-body { flex-shrink: 1; min-height: 0; }
