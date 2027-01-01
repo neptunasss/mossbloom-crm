@@ -89,6 +89,9 @@
         <i data-lucide="wallet" class="nav-icon"></i>
         <span class="nav-label">Apskaita</span>
       </a>
+      <a href="#" class="nav-item" data-view="bookkeeping" hidden>
+        <i data-lucide="book-check"></i><span class="nav-label">Buhalterija</span>
+      </a>
       <a href="#" class="nav-item" data-view="invoices">
         <i data-lucide="receipt" class="nav-icon"></i>
         <span class="nav-label">Sąskaitos</span>
@@ -594,6 +597,20 @@
 
     <div class="view or-view" id="view-or-suppressions" hidden>
       <div class="content-body" id="or-suppressions-root"></div>
+    </div>
+
+    <div class="view" id="view-bookkeeping" hidden>
+      <div class="gm">
+        <p class="gm-note">Įkelkite mėnesio banko išrašą (CSV arba XLSX). Operacijos palyginamos su buhalterijos lentele; į lentelę ir Google diską niekas nerašoma.</p>
+        <form id="bk-form" class="gm-toolbar">
+          <input type="file" name="file" class="gm-control" accept=".csv,.xlsx" aria-label="Banko išrašas" required>
+          <input name="account" class="gm-control" placeholder="Sąskaita (jei faile nenurodyta)" aria-label="Sąskaita">
+          <button type="submit" class="gm-btn primary">Importuoti išrašą</button>
+          <select id="bk-month" class="gm-control" aria-label="Mėnuo"></select>
+          <label class="bk-only"><input type="checkbox" id="bk-open"> Tik nerastos lentelėje</label>
+        </form>
+        <div id="bk-content"><p class="gm-empty gm-empty-page">Kraunama…</p></div>
+      </div>
     </div>
 
     <div class="view" id="view-users" hidden>
@@ -1217,6 +1234,7 @@
 <script src="/js/clients.js"></script>
 <script src="/js/shops.js"></script>
 <script src="/js/users.js"></script>
+<script src="/js/bookkeeping.js"></script>
 <script src="/js/todos.js"></script>
 <script src="/js/mail.js"></script>
 <script src="/js/outreach.js"></script>

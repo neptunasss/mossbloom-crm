@@ -1,5 +1,29 @@
 # Progress
 
+## Bookkeeping automation, phase 1: statement import (2027-01-01) — not deployed
+
+### What the existing bookkeeping looks like (read only)
+- Drive `MB SYDZEI`: SUTARTYS, PARAMOS DOKUMENTAI, PAJAMOS, MAKECOMMERCE KOMISINIAI, IŠLAIDOS (year / YYYY-MM), and the yearly workbooks. No BUHALTERIJA 2027 yet.
+- Invoices are named by date (`2026-11-24.pdf`, a second one `(2)`), recurring suppliers by name (`BITE.pdf`, `KURAS.pdf`, `GOOGLE-ADS.pdf`), with subfolders such as SIUNTIMO IŠLAIDOS and PREKĖS (LEMODUS.LT).
+- Workbook: SUVESTINĖ, PAJAMOS, IŠLAIDOS; columns date, SUMA, TIPAS (dropdown), SF, PASTABA. SF appears to mean "invoice filed": to be confirmed.
+
+### Completed
+- Buhalterija page (owner and accounting only): import a CSV or XLSX statement, repeat imports add nothing, rows that cannot be used are listed, balances are checked where the statement has them.
+- Each transaction is compared with the spreadsheet (same direction and amount, within 3 days, one to one), showing its category and SF; spreadsheet rows missing from the statement are listed. Nothing is written to Drive or Sheets. The original file is kept in `/data/bookkeeping`.
+
+### Database changes
+- Migration 018: `bank_imports`, `bank_transactions`.
+
+### Test results
+- `npm test`: 83 pass, 0 fail. Screen checked in the preview at 1440 and 375 px with an invented statement.
+
+### Known blockers / not done
+- No real Revolut CSV export seen yet: column names are written from knowledge of the format. PDF statements are not read.
+- November 2026 validation waits for that export.
+- Drive upload will need the owner's own Google consent (OAuth): a service account cannot store files in a personal Drive. Sheets write needs edit access.
+- Personal mailbox search needs its credentials added to Railway by the owner.
+- Next: phase 2, invoice discovery in mail.
+
 ## Operational upgrade, phase 5: staff roles and handover (2026-12-28) — deployed 2026-12-28
 
 ### Completed

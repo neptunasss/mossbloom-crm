@@ -271,6 +271,23 @@ const MIGRATIONS = [
     ALTER TABLE users ADD COLUMN name TEXT NOT NULL DEFAULT '';
     ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
   `)],
+
+  // bookkeeping: imported bank statements and their transactions
+  ['018_bank_statements', db => db.exec(`
+    CREATE TABLE bank_imports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL, sha256 TEXT NOT NULL,
+      row_count INTEGER NOT NULL, added INTEGER NOT NULL DEFAULT 0, checks TEXT NOT NULL, skipped TEXT NOT NULL,
+      created_by INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE bank_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, import_id INTEGER NOT NULL REFERENCES bank_imports(id),
+      dedupe_key TEXT NOT NULL UNIQUE, account TEXT NOT NULL, ref TEXT, booked_date TEXT NOT NULL, value_date TEXT,
+      amount_cents INTEGER NOT NULL, currency TEXT NOT NULL, orig_cents INTEGER, orig_currency TEXT,
+      fee_cents INTEGER NOT NULL DEFAULT 0, balance_cents INTEGER,
+      counterparty TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', reference TEXT NOT NULL DEFAULT '', type TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX idx_bank_transactions_date ON bank_transactions(booked_date);
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

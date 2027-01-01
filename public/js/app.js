@@ -59,10 +59,13 @@ async function checkAuth() {
 
 // The server enforces access; this only hides what the role cannot open.
 let access = null;
-const canSee = view => !access || access.includes(view) || view === 'inv-create' && access.includes('invoices');
+let userRole = '';
+const canSee = view => view === 'bookkeeping' ? ['owner', 'accounting'].includes(userRole) : !access || access.includes(view) || view === 'inv-create' && access.includes('invoices');
 
 function applyAccess({ role, roleName, views }) {
   access = views;
+  userRole = role;
+  document.querySelector('[data-view="bookkeeping"]').hidden = !canSee('bookkeeping');
   document.getElementById('user-role').textContent = roleName || 'Mossbloom CRM';
   document.querySelector('[data-users]').hidden = role !== 'owner';
   if (!views) return;
@@ -125,7 +128,7 @@ function switchView(view) {
   document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.remove('active'));
   document.querySelector(`.nav-item[data-view="${view}"]`)?.classList.add('active');
 
-  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys', stores: 'Parduotuvės', users: 'Darbuotojai',
+  const titles    = { home: 'Apžvalga', orders: 'Užsakymai', deals: 'Sandoriai', accounting: 'Apskaita', products: 'Produktai', calculator: 'Kainodara', production: 'Gamyba', invoices: 'Sąskaitos', clients: 'Klientai', 'inv-create': 'Nauja sąskaita', todos: 'Užduotys', stores: 'Parduotuvės', users: 'Darbuotojai', bookkeeping: 'Buhalterijos automatizavimas',
     mail: 'Laiškai', notifications: 'Pranešimai',
     'or-dashboard': 'Outreach', 'or-campaigns': 'Kampanijos', 'or-leads': 'Potencialūs klientai', 'or-inbox': 'Outreach atsakymai', 'or-mailboxes': 'Pašto dėžutės', 'or-warmup': 'Warmup', 'or-suppressions': 'Blokavimai' };
   const subtitles = { orders: '', deals: '', accounting: '', products: '', calculator: '', production: '', invoices: '', clients: '', 'inv-create': '', todos: '' };
@@ -141,7 +144,7 @@ function switchView(view) {
   document.getElementById('sync-btn').hidden     = view !== 'orders';
   document.getElementById('new-b2b-btn').hidden  = view !== 'orders';
   document.getElementById('new-deal-btn').hidden = view !== 'deals';
-  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','stores','users','mail','notifications'].includes(view) || view.startsWith('or-');
+  document.getElementById('header-count').hidden = ['home','calculator','production','invoices','clients','inv-create','todos','stores','users','bookkeeping','mail','notifications'].includes(view) || view.startsWith('or-');
 
   updateToolbarDate();
 
@@ -157,6 +160,7 @@ function switchView(view) {
   if (view === 'todos')      initTodos();
   if (view === 'stores')     initStores();
   if (view === 'users')      initUsers();
+  if (view === 'bookkeeping') initBookkeeping();
   if (view === 'mail')       initMail();
   if (view === 'notifications') initNotifications();
   if (typeof orOnView === 'function') orOnView(view); // starts/stops outreach auto-refresh

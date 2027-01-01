@@ -45,6 +45,7 @@ app.use('/api/stores',     require('./routes/stores'));
 app.use('/api/deals',      require('./routes/deals'));
 app.use('/api/files',      require('./routes/files'));
 app.use('/api/accounting', require('./routes/accounting'));
+app.use('/api/bookkeeping', require('./routes/bookkeeping'));
 app.use('/api/dashboard',  require('./routes/dashboard'));
 app.use('/api/production', require('./routes/production').router);
 app.use('/api/catalog',    require('./routes/catalog'));

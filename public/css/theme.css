@@ -806,3 +806,11 @@ button.gm-tile:hover { background: var(--mb-raise); }
 
 /* pages and buttons a role may not use */
 .sidebar [hidden], .mb-menu [hidden], [data-needs][hidden] { display: none !important; }
+
+/* bookkeeping */
+.bk-kpis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.bk-kpi { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--mb-surface); border: 1px solid var(--mb-line); border-radius: var(--mb-r); font-size: 12px; color: var(--mb-text-3); }
+.bk-kpi strong { font-size: 20px; font-weight: 600; color: var(--mb-text); }
+.bk-only { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; font-size: 13px; }
+.bk-only input { width: 18px; height: 18px; accent-color: var(--mb-lime); }
+.gm-note.bad { color: #ffb4a8; }
