@@ -11,7 +11,7 @@
 - Migration 020: `bank_documents`, `bank_matches`. New dependency: `unpdf` (PDF text).
 
 ### Test results
-- `npm test`: 90 pass, 0 fail, with invented PDFs and a stand-in mail server. No real mailbox has been searched.
+- `npm test`: 91 pass, 0 fail, with invented PDFs and a stand-in mail server. No real mailbox has been searched.
 
 ### Known blockers
 - The owner adds `ACCOUNTING_MAIL_USER` and `ACCOUNTING_MAIL_PASSWORD` (a Google app password) in Railway.

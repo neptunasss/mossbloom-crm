@@ -39,7 +39,9 @@ const why = ({ named, document }, transaction) => [
 function candidates(transaction, documents) {
   const cents = Math.abs(transaction.amount_cents);
   const within = documents.filter(d => daysFrom(transaction, d) <= 75 || !d.mail_date);
-  const single = within.filter(d => d.amounts.includes(cents)).map(d => score(transaction, d)).sort((a, b) => b.points - a.points);
+  // a card payment abroad is invoiced in the original currency
+  const figures = [cents, transaction.orig_cents && transaction.orig_currency !== transaction.currency ? Math.abs(transaction.orig_cents) : cents];
+  const single = within.filter(d => figures.some(f => d.amounts.includes(f))).map(d => score(transaction, d)).sort((a, b) => b.points - a.points);
   if (single.length) {
     return single.slice(0, 4).map(s => ({
       document_id: s.document.id,

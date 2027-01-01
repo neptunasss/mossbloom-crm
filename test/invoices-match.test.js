@@ -34,3 +34,8 @@ test('finds two invoices of one supplier paid together, and otherwise nothing', 
   assert.deepEqual(candidates(tx(-4250, 'UAB Frames'), documents).map(f => f.document_id), [1, 2]);
   assert.deepEqual(candidates(tx(-9999, 'UAB Frames'), documents), []);
 });
+
+test('a payment in another currency is matched by its original amount', () => {
+  const paid = { ...tx(-1299, 'Hostinger'), orig_cents: -1400, orig_currency: 'USD', currency: 'EUR' };
+  assert.equal(candidates(paid, [doc(1, 'Hostinger invoice total USD 14.00')])[0].document_id, 1);
+});

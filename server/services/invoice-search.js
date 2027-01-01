@@ -125,7 +125,7 @@ let state = { running: false, errors: [] };
 function start(month) {
   if (state.running) return false;
   const transactions = monthTransactions(month);
-  const cents = new Set(transactions.map(t => Math.abs(t.amount_cents)));
+  const cents = new Set(transactions.flatMap(t => [Math.abs(t.amount_cents), Math.abs(t.orig_cents || t.amount_cents)]));
   const words = new Set(transactions.flatMap(t => nameWords(t.counterparty)));
   // invoices may be issued before the payment or arrive after it
   const from = new Date(Date.parse(`${month}-01T00:00:00Z`) - 45 * DAY);
