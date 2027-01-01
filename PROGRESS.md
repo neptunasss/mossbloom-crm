@@ -11,10 +11,10 @@
 - Migration 020: `bank_documents`, `bank_matches`. New dependency: `unpdf` (PDF text).
 
 ### Test results
-- `npm test`: 91 pass, 0 fail, with invented PDFs and a stand-in mail server. No real mailbox has been searched.
+- `npm test`: 92 pass, 0 fail, with invented PDFs and a stand-in mail server. No real mailbox has been searched.
 
 ### Known blockers
-- The owner adds `ACCOUNTING_MAIL_USER` and `ACCOUNTING_MAIL_PASSWORD` (a Google app password) in Railway.
+- `ACCOUNTING_MAIL_USER` must be set in Railway. The password is taken from the warm-up recipient with that address (already saved), or from `ACCOUNTING_MAIL_PASSWORD`.
 - Scanned PDFs and photos have no text and are not matched. Invoices behind download links are not fetched.
 
 ## Fix: pages could not scroll (2027-01-01) — deployed 2027-01-01

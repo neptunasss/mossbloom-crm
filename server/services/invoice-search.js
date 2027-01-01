@@ -16,10 +16,16 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_MESSAGES = 1500;
 const DAY = 86400000;
 
+/** The same address may already be connected as a warm-up recipient; that login is only read here. */
+function savedPassword(address) {
+  const seed = db.prepare('SELECT imap_pass FROM outreach_warmup_seeds WHERE lower(email) = lower(?)').get(address);
+  try { return seed?.imap_pass ? require('./outreach-common').decrypt(seed.imap_pass) : ''; } catch { return ''; }
+}
+
 function sources() {
   const out = [];
   const user = process.env.ACCOUNTING_MAIL_USER;
-  const pass = (process.env.ACCOUNTING_MAIL_PASSWORD || '').replace(/\s/g, '');
+  const pass = (process.env.ACCOUNTING_MAIL_PASSWORD || (user ? savedPassword(user) : '')).replace(/\s/g, '');
   out.push({ id: 'asmeninis', label: 'Asmeninis paštas', configured: !!(user && pass),
     imap: { host: process.env.ACCOUNTING_MAIL_HOST || 'imap.gmail.com', port: 993, secure: true, auth: { user, pass } } });
   const bloom = require('./mail-config').mailbox('bloom_lt');

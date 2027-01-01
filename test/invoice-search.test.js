@@ -57,3 +57,11 @@ test('keeps only the attachments that belong to a payment', async () => {
   assert.deepEqual(db.prepare('SELECT filename, source FROM bank_documents').all(), [{ filename: '1.pdf', source: 'asmeninis' }]);
   assert.deepEqual(db.prepare('SELECT transaction_id, confidence, status FROM bank_matches').all(), [{ transaction_id: tx, confidence: 'aukšta', status: 'suggested' }]);
 });
+
+test('uses the login already saved for the same address', () => {
+  delete process.env.ACCOUNTING_MAIL_PASSWORD;
+  const invoices = require('../server/services/invoice-search');
+  assert.equal(invoices.sources()[0].configured, false);
+  db.prepare("INSERT INTO outreach_warmup_seeds (email, provider, imap_pass) VALUES ('Owner@example.com', 'gmail', 'test only')").run();
+  assert.equal(invoices.sources()[0].configured, true);
+});
