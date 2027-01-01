@@ -11,6 +11,7 @@ Stulpelį „Savininko paskyra“ savininkas turi užpildyti pats.
 | Domenai ir svetainių priegloba | parduotuvės ir paštas | | |
 | Pašto dėžutės (`info@…`) | laiškai CRM viduje | `<PARDUOTUVĖ>_MAIL_PASSWORD` (ir kiti `_MAIL_…`) | |
 | Google paslaugų paskyra ir Google lentelė | B2B užsakymai ir išlaidos | `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY`, `GOOGLE_SHEET_ID` | |
+| Asmeninis savininko paštas (tik buhalterijai) | sąskaitų paieška | `ACCOUNTING_MAIL_USER`, `ACCOUNTING_MAIL_PASSWORD` | **neperduodamas** |
 | Telegram botas | pranešimai | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | |
 | Šaltų laiškų (outreach) domenai ir dėžutės | atskira sistema CRM viduje | `ENCRYPTION_KEY`, `PUBLIC_URL` | |
 | Mokėjimų teikėjai parduotuvėse, bankas | pinigai | nustatoma ne CRM | |

@@ -12,6 +12,7 @@ const requireAuth = require('../middleware/auth');
 const statements = require('../services/statements');
 const sheets = require('../services/sheets-sync');
 const sheetWrite = require('../services/sheet-write');
+const invoices = require('../services/invoice-search');
 
 const DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'), 'bookkeeping');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -48,9 +49,53 @@ const imports = () => db.prepare('SELECT * FROM bank_imports ORDER BY id DESC LI
 
 router.get('/', (req, res) => res.json({ months: months(), imports: imports() }));
 
+const documentsOf = transaction => db.prepare(`SELECT d.id, d.filename, d.source, d.number, m.confidence, m.reason, m.status FROM bank_matches m
+  JOIN bank_documents d ON d.id = m.document_id WHERE m.transaction_id = ? AND m.status <> 'rejected' ORDER BY m.status, m.confidence`).all(transaction);
+const search = () => ({ ...invoices.status(), sources: invoices.sources().map(s => ({ label: s.label, configured: s.configured })) });
+
+router.get('/search', (req, res) => res.json(search()));
+
+router.post('/month/:month/search', (req, res) => {
+  if (!/^\d{4}-\d{2}$/.test(req.params.month)) return res.status(400).json({ error: 'Neteisingas mėnuo' });
+  if (!invoices.sources().some(s => s.configured)) return res.status(400).json({ error: 'Nesukonfigūruota nė viena pašto dėžutė' });
+  if (!invoices.start(req.params.month)) return res.status(409).json({ error: 'Paieška jau vyksta' });
+  res.status(202).json(search());
+});
+
+router.get('/documents/:id', (req, res) => {
+  const doc = db.prepare('SELECT * FROM bank_documents WHERE id = ?').get(Number(req.params.id));
+  const file = doc && path.join(invoices.DIR, `${doc.sha256}${doc.ext}`);
+  if (!file || !fs.existsSync(file)) return res.status(404).json({ error: 'Dokumentas nerastas' });
+  res.set({ 'Content-Type': doc.ext === '.pdf' ? 'application/pdf' : doc.ext === '.png' ? 'image/png' : 'image/jpeg',
+    'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(doc.filename)}` });
+  res.sendFile(path.resolve(file));
+});
+
+router.post('/matches', (req, res) => {
+  const { transaction_id, document_id, status } = req.body;
+  if (!['confirmed', 'rejected'].includes(status)) return res.status(400).json({ error: 'Neteisinga būsena' });
+  const done = db.prepare('UPDATE bank_matches SET status = ? WHERE transaction_id = ? AND document_id = ?').run(status, Number(transaction_id), Number(document_id));
+  if (!done.changes) return res.status(404).json({ error: 'Nerasta' });
+  res.json({ ok: true });
+});
+
+// a document added by hand for one transaction
+router.post('/transactions/:id/document', (req, res, next) => upload.single('file')(req, res, err => (err ? res.status(400).json({ error: 'Failas per didelis' }) : next())), (req, res) => {
+  const t = db.prepare('SELECT id FROM bank_transactions WHERE id = ?').get(Number(req.params.id));
+  if (!t || !req.file) return res.status(400).json({ error: 'Failas nepasirinktas' });
+  const filename = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+  const head = req.file.buffer.subarray(0, 4).toString('latin1');
+  if (!(head === '%PDF' || head === '\x89PNG' || head.startsWith('\xff\xd8'))) return res.status(400).json({ error: 'Leidžiami tik PDF, PNG ir JPG' });
+  const id = invoices.store(req.file.buffer, { source: 'įkelta', filename, mail_from: '', mail_subject: '', mail_date: '' }, '', { number: '', amounts: [] });
+  db.prepare(`INSERT INTO bank_matches (transaction_id, document_id, reason, status) VALUES (?, ?, 'įkelta ranka', 'confirmed')
+    ON CONFLICT (transaction_id, document_id) DO UPDATE SET status = 'confirmed'`).run(t.id, id);
+  res.status(201).json({ ok: true });
+});
+
 router.get('/month/:month', async (req, res) => {
   if (!/^\d{4}-\d{2}$/.test(req.params.month)) return res.status(400).json({ error: 'Neteisingas mėnuo' });
   const transactions = db.prepare('SELECT * FROM bank_transactions WHERE substr(booked_date, 1, 7) = ? ORDER BY booked_date, id').all(req.params.month);
+  transactions.forEach(t => { t.documents = documentsOf(t.id); });
   let rows = null, sheetError = null;
   try { rows = await sheetRows(req.query.refresh === '1'); }
   catch (err) { console.error('[bookkeeping] sheet:', err.message); sheetError = 'Nepavyko perskaityti Google lentelės'; }

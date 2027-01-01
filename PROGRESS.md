@@ -1,5 +1,22 @@
 # Progress
 
+## Bookkeeping automation, phase 2: invoice search (2027-01-01) — not deployed
+
+### Completed
+- "Ieškoti sąskaitų" searches the owner's private mailbox and info@bloom.lt (inbox, filtered folder, sent) for PDF attachments, 45 days either side of the month, both opened read-only. Runs in the background.
+- Only PDFs that match a bank transaction are kept, apart from the customer inbox, visible to owner and accounting only.
+- Matches by amount, party name and date, including two invoices paid together. Each shows its reason; confirm, reject, or upload a file by hand. Nothing goes to Drive.
+
+### Database changes
+- Migration 020: `bank_documents`, `bank_matches`. New dependency: `unpdf` (PDF text).
+
+### Test results
+- `npm test`: 90 pass, 0 fail, with invented PDFs and a stand-in mail server. No real mailbox has been searched.
+
+### Known blockers
+- The owner adds `ACCOUNTING_MAIL_USER` and `ACCOUNTING_MAIL_PASSWORD` (a Google app password) in Railway.
+- Scanned PDFs and photos have no text and are not matched. Invoices behind download links are not fetched.
+
 ## Fix: pages could not scroll (2027-01-01) — deployed 2027-01-01
 
 - Apskaita, Gamyba, Produktai, Kainodara, B2B, Parduotuvės and Buhalterija were cut off at the bottom of the window (found on the live Buhalterija page). All pages now scroll; checked in the preview at 1280×500 and 375×600.

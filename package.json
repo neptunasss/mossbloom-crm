@@ -24,7 +24,8 @@
     "imapflow": "^2.4.0",
     "mailparser": "^3.9.38",
     "multer": "^2.1.1",
-    "nodemailer": "^10.1.0"
+    "nodemailer": "^10.1.0",
+    "unpdf": "^3.1.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

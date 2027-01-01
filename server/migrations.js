@@ -297,6 +297,21 @@ const MIGRATIONS = [
       created_by INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `)],
+
+  // invoices found for bank transactions
+  ['020_bank_documents', db => db.exec(`
+    CREATE TABLE bank_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, sha256 TEXT NOT NULL UNIQUE, ext TEXT NOT NULL, source TEXT NOT NULL, filename TEXT NOT NULL,
+      mail_from TEXT NOT NULL DEFAULT '', mail_subject TEXT NOT NULL DEFAULT '', mail_date TEXT NOT NULL DEFAULT '',
+      number TEXT NOT NULL DEFAULT '', amounts TEXT NOT NULL DEFAULT '[]', proforma INTEGER NOT NULL DEFAULT 0, invoice INTEGER NOT NULL DEFAULT 0,
+      text TEXT NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE bank_matches (
+      transaction_id INTEGER NOT NULL REFERENCES bank_transactions(id), document_id INTEGER NOT NULL REFERENCES bank_documents(id),
+      confidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'suggested',
+      PRIMARY KEY (transaction_id, document_id)
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {

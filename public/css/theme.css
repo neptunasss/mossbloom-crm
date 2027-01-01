@@ -819,3 +819,7 @@ button.gm-tile:hover { background: var(--mb-raise); }
 .main-content > .view { overflow-y: auto; min-height: 0; }
 .main-content > .view > * { flex-shrink: 0; }
 .main-content > .view > .content-body { flex-shrink: 1; min-height: 0; }
+.bk-doc { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 8px; }
+.bk-doc small { color: var(--mb-text-3); }
+.bk-doc a { color: var(--mb-text); text-decoration: underline; }
+.bk-attach { display: inline-flex; cursor: pointer; }
