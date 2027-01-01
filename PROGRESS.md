@@ -1,6 +1,6 @@
 # Progress
 
-## Bookkeeping automation, phase 1: statement import (2027-01-01) — not deployed
+## Bookkeeping automation, phase 1: statement import (2027-01-01) — deployed 2027-01-01
 
 ### What the existing bookkeeping looks like (read only)
 - Drive `MB SYDZEI`: SUTARTYS, PARAMOS DOKUMENTAI, PAJAMOS, MAKECOMMERCE KOMISINIAI, IŠLAIDOS (year / YYYY-MM), and the yearly workbooks. No BUHALTERIJA 2027 yet.
@@ -16,6 +16,9 @@
 
 ### Test results
 - `npm test`: 83 pass, 0 fail. Screen checked in the preview at 1440 and 375 px with an invented statement.
+
+### Deployment status
+Deployed after a backup; integrity ok, record counts unchanged. The live server reads the spreadsheet (November 2026: 16 income and 32 expense rows). The CRM reads one workbook (GOOGLE_SHEET_ID, now holding the 2026 tabs): a separate 2027 workbook needs the sync changed first, or 2027 entries will not be seen.
 
 ### Known blockers / not done
 - No real Revolut CSV export seen yet: column names are written from knowledge of the format. PDF statements are not read.
