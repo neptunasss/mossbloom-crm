@@ -1,6 +1,6 @@
 # Progress
 
-## Bookkeeping automation: writing approved rows to the sheet (2027-01-01) — not deployed
+## Bookkeeping automation: writing approved rows to the sheet (2027-01-01) — deployed 2027-01-01
 
 ### Completed
 - Transactions missing from the spreadsheet are listed with a suggested category and note (from earlier approvals and sheet notes; none where unknown). The categories are the sheet's own dropdown values.
@@ -11,6 +11,9 @@
 
 ### Test results
 - `npm test`: 86 pass, 0 fail. The approval screen was used in the preview against an invented spreadsheet; the real spreadsheet has not been written to.
+
+### Deployment status
+Deployed after a backup. The live server reads the dropdown values (11 income, 14 expense categories).
 
 ### Known blockers
 - The service account needs Editor access to the spreadsheet.
