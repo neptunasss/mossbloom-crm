@@ -1,5 +1,20 @@
 # Progress
 
+## Bookkeeping automation: writing approved rows to the sheet (2027-01-01) — not deployed
+
+### Completed
+- Transactions missing from the spreadsheet are listed with a suggested category and note (from earlier approvals and sheet notes; none where unknown). The categories are the sheet's own dropdown values.
+- After approval they are added below the last entry of PAJAMOS/IŠLAIDOS of that year: date, amount, category, note. The SF checkbox is never set. The sheet is re-read just before writing and every written transaction is registered, so nothing is added twice.
+
+### Database changes
+- Migration 019: `bank_sheet_writes`.
+
+### Test results
+- `npm test`: 86 pass, 0 fail. The approval screen was used in the preview against an invented spreadsheet; the real spreadsheet has not been written to.
+
+### Known blockers
+- The service account needs Editor access to the spreadsheet.
+
 ## Bookkeeping automation, phase 1: statement import (2027-01-01) — deployed 2027-01-01
 
 ### What the existing bookkeeping looks like (read only)

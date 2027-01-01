@@ -11,6 +11,7 @@ const db = require('../database');
 const requireAuth = require('../middleware/auth');
 const statements = require('../services/statements');
 const sheets = require('../services/sheets-sync');
+const sheetWrite = require('../services/sheet-write');
 
 const DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'), 'bookkeeping');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -23,6 +24,17 @@ async function sheetRows(refresh) {
   if (!sheets.isConfigured()) return null;
   if (refresh || !cache || Date.now() - cache.at > 5 * 60 * 1000) cache = { at: Date.now(), data: await sheets.fetchTabs() };
   return { income: cache.data.income.rows, expenses: cache.data.expenses.rows };
+}
+
+/** Spreadsheet row of each transaction; matched across all months, so no row is claimed twice. */
+const matched = rows => statements.matchSheet(db.prepare('SELECT * FROM bank_transactions').all(), rows);
+const written = () => db.prepare(`SELECT w.*, t.counterparty, t.amount_cents FROM bank_sheet_writes w
+  JOIN bank_transactions t ON t.id = w.transaction_id ORDER BY w.created_at DESC`).all();
+
+let lists = null;
+async function categoriesFor(year, refresh) {
+  if (refresh || lists?.year !== year || Date.now() - lists.at > 5 * 60 * 1000) lists = { year, at: Date.now(), data: await sheetWrite.categories(year) };
+  return lists.data;
 }
 
 const months = () => db.prepare(`
@@ -44,19 +56,70 @@ router.get('/month/:month', async (req, res) => {
   catch (err) { console.error('[bookkeeping] sheet:', err.message); sheetError = 'Nepavyko perskaityti Google lentelės'; }
   if (!rows) return res.json({ transactions, sheet: null, sheetError: sheetError || 'Google lentelė nesukonfigūruota' });
 
-  // matched across all months, so one row is never claimed by two of them
-  const found = statements.matchSheet(db.prepare('SELECT * FROM bank_transactions').all(), rows);
+  const found = matched(rows);
   const claimed = new Set(found.values());
   const unmatched = [['Pajamos', rows.income], ['Išlaidos', rows.expenses]].flatMap(([direction, list]) => list
     .filter(r => r.date.startsWith(req.params.month) && !claimed.has(r))
     .map(r => ({ direction, date: r.date, cents: r.cents, type: r.type, note: r.note })));
+
+  let categories = { income: [], expenses: [] };
+  try { categories = await categoriesFor(req.params.month.slice(0, 4), req.query.refresh === '1'); }
+  catch (err) { console.error('[bookkeeping] categories:', err.message); sheetError = 'Nepavyko perskaityti lentelės kategorijų'; }
+  // past the latest entry of this month nothing can have been typed in by hand yet
+  const entered = [...rows.income, ...rows.expenses].map(r => r.date).filter(d => d.startsWith(req.params.month)).sort().pop() || '';
+  const history = written();
   res.json({
     transactions: transactions.map(t => {
       const row = found.get(t.id);
-      return { ...t, sheet_row: row ? { date: row.date, type: row.type, note: row.note, invoice: row.invoice } : null };
+      if (row) return { ...t, sheet_row: { date: row.date, type: row.type, note: row.note, invoice: row.invoice } };
+      const direction = t.amount_cents > 0 ? 'income' : 'expenses';
+      const suggestion = sheetWrite.suggest(t, { written: history, rows: rows[direction], categories: categories[direction] });
+      return { ...t, sheet_row: null, suggestion, include: !!suggestion.type && t.booked_date > entered && t.currency === 'EUR' };
     }),
-    sheet: { unmatched },
+    sheet: { unmatched, categories, entered },
+    sheetError,
   });
+});
+
+let writing = false;
+
+// adds the approved transactions to the spreadsheet
+router.post('/sheet', async (req, res) => {
+  const wanted = Array.isArray(req.body.rows) ? req.body.rows.slice(0, 500) : [];
+  if (!wanted.length) return res.status(400).json({ error: 'Nepažymėta nė viena operacija' });
+  if (writing) return res.status(409).json({ error: 'Įrašymas jau vyksta' });
+  writing = true;
+  try {
+    // the sheet as it is this very moment, so nothing typed in meanwhile is doubled
+    const rows = await sheetRows(true);
+    if (!rows) return res.status(400).json({ error: 'Google lentelė nesukonfigūruota' });
+    const found = matched(rows);
+    const entries = [], already = [];
+    for (const w of wanted) {
+      const t = db.prepare('SELECT * FROM bank_transactions WHERE id = ?').get(Number(w.id));
+      if (!t || entries.some(e => e.id === t.id)) continue;
+      if (found.has(t.id) || db.prepare('SELECT 1 FROM bank_sheet_writes WHERE transaction_id = ?').get(t.id)) { already.push(t.id); continue; }
+      if (t.currency !== 'EUR') return res.status(400).json({ error: `${t.booked_date} ${t.counterparty}: suma ne eurais, įrašykite ranka` });
+      const direction = t.amount_cents > 0 ? 'income' : 'expenses';
+      const allowed = (await categoriesFor(t.booked_date.slice(0, 4)))[direction];
+      if (!allowed.includes(w.type)) return res.status(400).json({ error: `${t.booked_date} ${t.counterparty}: pasirinkite kategoriją` });
+      entries.push({ id: t.id, direction, date: t.booked_date, cents: Math.abs(t.amount_cents), type: w.type, note: String(w.note || '').trim().slice(0, 300) });
+    }
+    const done = entries.length ? await sheetWrite.append(entries) : [];
+    const save = db.prepare('INSERT INTO bank_sheet_writes (transaction_id, tab, row_number, type, note, created_by) VALUES (?, ?, ?, ?, ?, ?)');
+    db.transaction(() => done.forEach(d => {
+      const e = entries.find(x => x.id === d.id);
+      save.run(d.id, d.tab, d.row, e.type, e.note, req.user.id);
+    }))();
+    cache = null;
+    res.json({ written: done.length, already: already.length });
+  } catch (err) {
+    console.error('[bookkeeping] write:', err.message);
+    const denied = err.code === 403 || /permission/i.test(err.message);
+    res.status(denied ? 403 : 500).json({ error: denied
+      ? `Neturiu teisės rašyti į lentelę. Pasidalinkite ja su ${process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL} kaip redaktoriumi (Editor).`
+      : err.message });
+  } finally { writing = false; }
 });
 
 router.post('/import', (req, res, next) => upload.single('file')(req, res, err => (err ? res.status(400).json({ error: 'Failas per didelis arba netinkamas' }) : next())), (req, res) => {

@@ -288,6 +288,15 @@ const MIGRATIONS = [
     );
     CREATE INDEX idx_bank_transactions_date ON bank_transactions(booked_date);
   `)],
+
+  // which transactions the CRM itself wrote into the spreadsheet, and where
+  ['019_bank_sheet_writes', db => db.exec(`
+    CREATE TABLE bank_sheet_writes (
+      transaction_id INTEGER PRIMARY KEY REFERENCES bank_transactions(id),
+      tab TEXT NOT NULL, row_number INTEGER NOT NULL, type TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+      created_by INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+  `)],
 ];
 
 module.exports = function migrate(db, { backupTo, isExisting }) {
